@@ -19,7 +19,7 @@ WorkRight helps workers in the UAE:
 ## Project Status
 
 **Stage:** Initial development for Dubai Chamber AI Hackathon
-**Timeline:** December 2024 - January 2025
+**Timeline:** December 2026 - January 2027
 
 ## Architecture
 

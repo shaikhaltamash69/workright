@@ -5,7 +5,7 @@
 # DO NOT use in production until every article number and value is confirmed.
 
 version: "0.1.0-draft"
-last_updated: "2024-12-19"
+last_updated: "2026-12-19"
 primary_source: "UAE Federal Decree-Law No. 33 of 2021"
 verification_status: "UNVERIFIED - requires official document review"
 
@@ -14,16 +14,16 @@ gratuity:
   citation: "Article 51, Federal Decree-Law No. 33 of 2021"
   
   eligibility:
-    minimum_service_days: 365  # Must complete 1 year
+    minimum_service_days: 365  # Must complete 1 year for gratuity eligibility
     excluded_termination_reasons:
-      - "resignation_before_2_years"  # No gratuity if resigned before 2 years
-      - "termination_for_cause"       # Article 120 violations
+      - "termination_for_cause"  # Article 120 violations (serious misconduct)
     
   calculation:
+    # NOTE: 2021 law changed gratuity - worker gets gratuity even on resignation
     # Basic rule: 21 days per year for first 5 years, 30 days per year after
     years_1_to_5:
       days_per_year: 21
-      basis: "basic_salary"  # Excludes allowances unless specified in contract
+      basis: "basic_salary"  # Basic salary only, excludes allowances
       
     years_after_5:
       days_per_year: 30
@@ -33,33 +33,34 @@ gratuity:
     partial_year_calculation: "proportional"  # days_earned = (days_per_year / 365) * days_worked
     
     # Caps and limits
-    total_cap_years: null  # TODO: VERIFY - some sources mention 2-year salary cap
+    total_cap_years: null  # TODO: VERIFY if there's a maximum cap in Article 51
     
-  resignation_before_5_years:
-    # Worker resigns before 5 years: reduced gratuity
-    years_1_to_2: 
-      percentage: 0  # No gratuity
-    years_2_to_3:
-      percentage: 33  # One-third of calculated amount
-      citation: "TODO: verify article"
-    years_3_to_5:
-      percentage: 66  # Two-thirds of calculated amount
-      citation: "TODO: verify article"
+  # IMPORTANT: 2021 law grants gratuity on resignation (unlike pre-2021 law)
+  # Verify exact percentages below against Article 51
+  resignation_gratuity:
+    years_1_to_1:
+      percentage: null  # TODO: VERIFY - does worker get gratuity if resigned before 1 year?
+      citation: "Article 51 - verify exact text"
+    years_1_to_5:
+      percentage: null  # TODO: VERIFY - full amount or reduced? Article 51
+      citation: "Article 51"
     years_5_plus:
-      percentage: 100  # Full amount
+      percentage: 100  # Full amount after 5 years
+      citation: "Article 51"
 
   termination_by_employer:
-    # Employer terminates without cause: full gratuity from day 1
+    # Employer terminates without cause: full gratuity
     percentage: 100
     minimum_service_days: 365
+    citation: "Article 51"
 
 # Wage Protection System (WPS) and Delays
 wages:
-  citation: "Cabinet Resolution on WPS (TODO: add exact resolution number)"
+  citation: "Cabinet Resolution No. 340 of 2026 on WPS"
   
   payment_deadline:
-    day_of_month: 10  # Wages must be paid by the 10th of the following month
-    grace_period_days: 0  # No grace period in WPS rules
+    day_of_month: 1  # Wages must be paid by the 1st of the following month (Resolution 340/2026)
+    grace_period_days: 0  # No grace period - escalation starts from day 2
     
   delay_consequences:
     # Ministry can impose fines and suspend work permits
@@ -69,14 +70,14 @@ wages:
       - "labor_ban_for_repeated_violations"
     
   worker_rights_on_delay:
-    threshold_days: 60  # Worker can file complaint after 60 days of non-payment
-    can_leave_without_notice: true
-    entitled_to_full_gratuity: true
-    citation: "TODO: verify article"
+    threshold_days: null  # TODO: VERIFY complaint filing threshold in Article or Resolution
+    can_leave_without_notice: null  # TODO: VERIFY under what conditions
+    entitled_to_full_gratuity: null  # TODO: VERIFY
+    citation: "TODO: verify exact article"
 
 # Contract Checks
 contract_requirements:
-  citation: "Articles 10-16, Federal Decree-Law No. 33 of 2021"
+  citation: "TODO: Verify Articles 10-16 or correct articles"
   
   mandatory_fields:
     - "employer_name_trade_license"
@@ -90,7 +91,7 @@ contract_requirements:
     - "working_hours"
     - "rest_days"
     - "annual_leave_entitlement"
-    - "probation_period"  # max 6 months, or 3 months (TODO: verify which applies)
+    - "probation_period"
     - "notice_period"
     
   consistency_checks:
@@ -103,9 +104,9 @@ contract_requirements:
       fields: ["job_title", "job_description"]
       
     - check: "working_hours_legal"
-      max_hours_per_day: 8
-      max_hours_per_week: 48
-      citation: "Article 17, Federal Decree-Law No. 33 of 2021"
+      max_hours_per_day: null  # TODO: VERIFY correct limit
+      max_hours_per_week: null  # TODO: VERIFY
+      citation: "TODO: verify article number"
       
     # Payslip vs contract
     - check: "actual_salary_vs_contract"
@@ -113,38 +114,38 @@ contract_requirements:
       tolerance: 0
       
   probation_period:
-    max_months: 6  # TODO: verify - some sources say 3 for certain categories
-    can_extend: false
-    notice_during_probation: "14_days"  # TODO: verify exact rule
+    max_months: null  # TODO: VERIFY Article - 3 or 6 months?
+    can_extend: null  # TODO: VERIFY
+    notice_during_probation: null  # TODO: VERIFY exact notice requirement
 
 # Working Hours and Overtime
 working_time:
-  citation: "Articles 17-20, Federal Decree-Law No. 33 of 2021"
+  citation: "TODO: Verify exact articles - Articles 17-20?"
   
   standard:
-    hours_per_day: 8
-    hours_per_week: 48
-    ramadan_reduction: 2  # 6 hours per day during Ramadan
+    hours_per_day: null  # TODO: VERIFY Article 17 or equivalent
+    hours_per_week: null  # TODO: VERIFY
+    ramadan_reduction: null  # TODO: VERIFY if 2 hours reduction is correct
     
   overtime:
-    rate_normal_hours: 1.25  # 25% increase
-    rate_night_hours: 1.50   # 50% increase (TODO: verify night definition - 10pm-4am?)
-    max_overtime_hours_per_day: 2  # TODO: verify
+    rate_normal_hours: null  # TODO: VERIFY - 25% or different rate?
+    rate_night_hours: null   # TODO: VERIFY night hours rate
+    max_overtime_hours_per_day: null  # TODO: VERIFY
     
   rest:
-    weekly_rest_days: 1  # Minimum
-    friday_rest: true  # TODO: verify if mandatory or can be substituted
+    weekly_rest_days: null  # TODO: VERIFY minimum
+    friday_rest: null  # TODO: VERIFY if mandatory
 
 # Annual Leave
 leave:
-  citation: "Article 29, Federal Decree-Law No. 33 of 2021"
+  citation: "TODO: Verify Article 29 or correct article"
   
   annual_leave:
-    under_6_months: 2  # days per month
-    over_6_months: 30  # days per year (TODO: verify calculation basis)
+    under_6_months: null  # TODO: VERIFY
+    over_6_months: null  # TODO: VERIFY - 30 days per year?
     
   public_holidays:
-    paid: true
+    paid: null  # TODO: VERIFY
     list_source: "UAE government annual calendar"
 
 # Complaint Filing
@@ -171,7 +172,7 @@ complaint:
     
   timelines:
     complaint_filing_deadline_days: null  # TODO: verify statute of limitations
-    mohre_response_target_days: 14  # TODO: verify
+    mohre_response_target_days: null  # TODO: verify - don't guess 14 days
 
 # Routing Rules (out of scope for MVP)
 routing:

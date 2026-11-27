@@ -1,7 +1,7 @@
 # WorkRight Development Progress Tracker
 
-**Start Date**: December 19, 2024  
-**Target Completion**: January 2, 2025  
+**Start Date**: December 19, 2026  
+**Target Completion**: January 2, 2027  
 **Days Available**: 14 days
 
 ---
@@ -258,5 +258,5 @@
 
 ---
 
-**Last Updated**: December 19, 2024  
+**Last Updated**: December 19, 2026  
 **Current Day**: 1 of 14
