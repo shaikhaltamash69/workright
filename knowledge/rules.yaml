@@ -1,0 +1,216 @@
+# WorkRight Legal Rules Knowledge Base
+# Source: UAE Federal Decree-Law No. 33 of 2021 (Labour Law)
+# 
+# IMPORTANT: All values below are PLACEHOLDERS pending verification against official sources.
+# DO NOT use in production until every article number and value is confirmed.
+
+version: "0.1.0-draft"
+last_updated: "2024-12-19"
+primary_source: "UAE Federal Decree-Law No. 33 of 2021"
+verification_status: "UNVERIFIED - requires official document review"
+
+# End of Service Gratuity (EOSG)
+gratuity:
+  citation: "Article 51, Federal Decree-Law No. 33 of 2021"
+  
+  eligibility:
+    minimum_service_days: 365  # Must complete 1 year
+    excluded_termination_reasons:
+      - "resignation_before_2_years"  # No gratuity if resigned before 2 years
+      - "termination_for_cause"       # Article 120 violations
+    
+  calculation:
+    # Basic rule: 21 days per year for first 5 years, 30 days per year after
+    years_1_to_5:
+      days_per_year: 21
+      basis: "basic_salary"  # Excludes allowances unless specified in contract
+      
+    years_after_5:
+      days_per_year: 30
+      basis: "basic_salary"
+    
+    # Proration for partial years
+    partial_year_calculation: "proportional"  # days_earned = (days_per_year / 365) * days_worked
+    
+    # Caps and limits
+    total_cap_years: null  # TODO: VERIFY - some sources mention 2-year salary cap
+    
+  resignation_before_5_years:
+    # Worker resigns before 5 years: reduced gratuity
+    years_1_to_2: 
+      percentage: 0  # No gratuity
+    years_2_to_3:
+      percentage: 33  # One-third of calculated amount
+      citation: "TODO: verify article"
+    years_3_to_5:
+      percentage: 66  # Two-thirds of calculated amount
+      citation: "TODO: verify article"
+    years_5_plus:
+      percentage: 100  # Full amount
+
+  termination_by_employer:
+    # Employer terminates without cause: full gratuity from day 1
+    percentage: 100
+    minimum_service_days: 365
+
+# Wage Protection System (WPS) and Delays
+wages:
+  citation: "Cabinet Resolution on WPS (TODO: add exact resolution number)"
+  
+  payment_deadline:
+    day_of_month: 10  # Wages must be paid by the 10th of the following month
+    grace_period_days: 0  # No grace period in WPS rules
+    
+  delay_consequences:
+    # Ministry can impose fines and suspend work permits
+    employer_penalties:
+      - "work_permit_suspension"
+      - "fines_per_delayed_worker"
+      - "labor_ban_for_repeated_violations"
+    
+  worker_rights_on_delay:
+    threshold_days: 60  # Worker can file complaint after 60 days of non-payment
+    can_leave_without_notice: true
+    entitled_to_full_gratuity: true
+    citation: "TODO: verify article"
+
+# Contract Checks
+contract_requirements:
+  citation: "Articles 10-16, Federal Decree-Law No. 33 of 2021"
+  
+  mandatory_fields:
+    - "employer_name_trade_license"
+    - "worker_name_passport"
+    - "job_title"
+    - "workplace_location"
+    - "start_date"
+    - "contract_duration"  # limited or unlimited
+    - "basic_salary"
+    - "allowances"  # housing, transport, etc.
+    - "working_hours"
+    - "rest_days"
+    - "annual_leave_entitlement"
+    - "probation_period"  # max 6 months, or 3 months (TODO: verify which applies)
+    - "notice_period"
+    
+  consistency_checks:
+    # Job offer vs signed contract
+    - check: "salary_match"
+      fields: ["basic_salary", "allowances"]
+      tolerance: 0  # Must match exactly
+      
+    - check: "job_title_match"
+      fields: ["job_title", "job_description"]
+      
+    - check: "working_hours_legal"
+      max_hours_per_day: 8
+      max_hours_per_week: 48
+      citation: "Article 17, Federal Decree-Law No. 33 of 2021"
+      
+    # Payslip vs contract
+    - check: "actual_salary_vs_contract"
+      fields: ["basic_salary", "allowances"]
+      tolerance: 0
+      
+  probation_period:
+    max_months: 6  # TODO: verify - some sources say 3 for certain categories
+    can_extend: false
+    notice_during_probation: "14_days"  # TODO: verify exact rule
+
+# Working Hours and Overtime
+working_time:
+  citation: "Articles 17-20, Federal Decree-Law No. 33 of 2021"
+  
+  standard:
+    hours_per_day: 8
+    hours_per_week: 48
+    ramadan_reduction: 2  # 6 hours per day during Ramadan
+    
+  overtime:
+    rate_normal_hours: 1.25  # 25% increase
+    rate_night_hours: 1.50   # 50% increase (TODO: verify night definition - 10pm-4am?)
+    max_overtime_hours_per_day: 2  # TODO: verify
+    
+  rest:
+    weekly_rest_days: 1  # Minimum
+    friday_rest: true  # TODO: verify if mandatory or can be substituted
+
+# Annual Leave
+leave:
+  citation: "Article 29, Federal Decree-Law No. 33 of 2021"
+  
+  annual_leave:
+    under_6_months: 2  # days per month
+    over_6_months: 30  # days per year (TODO: verify calculation basis)
+    
+  public_holidays:
+    paid: true
+    list_source: "UAE government annual calendar"
+
+# Complaint Filing
+complaint:
+  channels:
+    - name: "MOHRE Call Center"
+      contact: "80060"
+      languages: ["Arabic", "English"]
+      
+    - name: "MOHRE Website"
+      url: "mohre.gov.ae"
+      
+    - name: "Labor Courts"
+      jurisdiction: "Individual Labor Disputes"
+      
+  required_documents:
+    - "employment_contract"
+    - "job_offer_letter"
+    - "payslips_last_6_months"
+    - "bank_statements"  # WPS records
+    - "passport_copy"
+    - "emirates_id_copy"
+    - "complaint_letter_statement"
+    
+  timelines:
+    complaint_filing_deadline_days: null  # TODO: verify statute of limitations
+    mohre_response_target_days: 14  # TODO: verify
+
+# Routing Rules (out of scope for MVP)
+routing:
+  domestic_workers:
+    authority: "Ministry of Human Resources and Emiratisation (special unit)"
+    reference: "TODO: add domestic worker law reference"
+    
+  free_zone_workers:
+    authority: "Respective Free Zone Authority"
+    note: "Federal labor law may not apply; check free zone regulations"
+    
+  government_employees:
+    authority: "Federal Authority for Government Human Resources (FAHR)"
+
+# Data Protection and Privacy
+privacy:
+  redact_before_llm:
+    - "passport_number"
+    - "emirates_id_number"
+    - "visa_number"
+    - "phone_number"
+    - "bank_account_number"
+    - "home_address"
+  
+  retention_policy:
+    uploaded_images: "delete_after_processing"
+    extracted_text: "delete_after_session"
+    logs: "anonymized_only"
+
+# Disclaimer Template
+disclaimer:
+  text: |
+    **IMPORTANT DISCLAIMER**
+    
+    WorkRight provides general information based on UAE Federal Decree-Law No. 33 of 2021.
+    This is NOT legal advice. For official guidance specific to your case:
+    
+    - Contact MOHRE: 80060 or mohre.gov.ae
+    - Consult a licensed UAE labor lawyer
+    - Visit the nearest MOHRE service center
+    
+    All calculations are estimates. Official determination of rights requires MOHRE review.
