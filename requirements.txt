@@ -1,0 +1,40 @@
+# WorkRight Dependencies
+# Python 3.11+
+
+# Web Framework
+fastapi>=0.104.1
+uvicorn[standard]>=0.24.0
+python-multipart>=0.0.6
+
+# Data Validation
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# YAML parsing
+PyYAML>=6.0.1
+
+# OCR
+paddleocr>=2.7.0  # or tesseract as alternative
+paddlepaddle>=2.5.0
+
+# Image processing
+Pillow>=10.1.0
+opencv-python>=4.8.0
+
+# LLM integration via Groq
+groq>=0.4.0  # Groq API for LLM and Whisper
+
+# Voice (Text-to-Speech)
+gTTS>=2.5.0  # Google Text-to-Speech (free, no API key)
+
+# Testing
+pytest>=7.4.3
+pytest-cov>=4.1.0
+pytest-asyncio>=0.21.1
+
+# Utilities
+python-dotenv>=1.0.0
+httpx>=0.25.2
+
+# Type checking (optional, for development)
+mypy>=1.7.0
