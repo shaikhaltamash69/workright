@@ -29,11 +29,12 @@ htmlcov/
 
 # Uploaded files (privacy - never commit)
 uploads/
+temp/
+
+# Images (but allow template PDFs in eval/templates and legal PDFs in knowledge/sources)
 *.jpg
 *.jpeg
 *.png
-*.pdf
-temp/
 
 # OCR processing
 ocr_temp/
@@ -46,5 +47,9 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Knowledge base - keep structure, but sensitive test data separate
-eval/real_contracts/
+# Real contracts with personal data (never commit)
+eval/real/
+
+# Keep template PDFs and official legal documents
+!eval/templates/*.pdf
+!knowledge/sources/*.pdf
