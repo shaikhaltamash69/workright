@@ -162,46 +162,73 @@ class TestGratuityCalculation:
         assert result.days_earned == 0
         assert "minimum 1 year" in result.warning.lower() or "less than 1 year" in result.warning.lower()
     
-    def test_gratuity_cap_at_2_years_total_wage(self):
+    def test_unpaid_absence_days(self):
         """
-        Test gratuity cap at 2 years of total wage (24 months).
+        Test unpaid absence adjustment: 4 years with 365 unpaid days = 3 years service.
         
-        Example: 20 years service, basic 10000.
+        Example: 4 years employment, 365 unpaid days, basic 7000.
+        
+        Calculation:
+        - Service days: 4×365 - 365 = 1095 days = 3 years
+        - Years 1-3: 3 × 21 = 63 days
+        - Daily wage: 7000 / 30 = 233.33
+        - Gratuity: 63 × 233.33 = 14,699.79 ≈ 14,700
+        
+        This should match a worker with exactly 3 years service.
+        """
+        start = date(2022, 1, 1)
+        end = start + timedelta(days=365*4)  # 4 years
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            unpaid_absence_days=365,
+            termination_reason="employer_termination"
+        )
+        
+        assert result.amount == pytest.approx(14700, abs=1)
+        assert result.days_earned == 63
+    
+    def test_cap_applied_30_years(self):
+        """
+        Test gratuity cap at 2 years total wage (24 months).
+        
+        Example: 30 years (365*30 days), basic 10000, total_monthly_wage 10000.
         
         Calculation without cap:
         - Years 1-5: 5 × 21 = 105 days
-        - Years 6-20: 15 × 30 = 450 days
-        - Total: 555 days
+        - Years 6-30: 25 × 30 = 750 days
+        - Total: 855 days
         - Daily wage: 10000 / 30 = 333.33
-        - Uncapped: 555 × 333.33 = 184,998.15
+        - Uncapped: 855 × 333.33 = 284,997.15 ≈ 285,000
         
         Cap:
         - 2 years total wage = 24 × 10000 = 240,000
-        - Capped amount: min(184,998.15, 240,000) = 184,998.15 (not capped in this case)
-        
-        Test with higher salary to trigger cap:
-        Basic 20000, 20 years:
-        - Uncapped: 555 × 666.67 = 370,001.85
-        - Cap: 24 × 20000 = 480,000
-        - Result: 370,001.85 (still not capped)
-        
-        Test with extreme case to ensure cap applies:
-        Basic 50000, 20 years:
-        - Uncapped: 555 × 1666.67 = 925,001.85
-        - Cap: 24 × 50000 = 1,200,000
-        - Result: 925,001.85 (still not capped)
-        
-        Actually test the cap threshold:
-        If daily_wage × days > 24 × basic, then cap applies.
-        555 days × (basic / 30) > 24 × basic
-        555 × basic / 30 > 24 × basic
-        18.5 × basic > 24 × basic (False)
-        
-        So 20 years won't trigger cap. Need more years or test the cap logic directly.
-        For now, test that cap exists in result when applicable.
+        - Capped amount: min(285,000, 240,000) = 240,000
         """
-        start = date(2006, 1, 1)
-        end = start + timedelta(days=365*20)  # 20 years
+        start = date(1996, 1, 1)
+        end = start + timedelta(days=365*30)  # Exactly 30 years
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=10000,
+            total_monthly_wage=10000,
+            termination_reason="employer_termination"
+        )
+        
+        assert result.amount == 240000
+        assert result.cap_applied is True
+    
+    def test_cap_not_applied_no_total_wage(self):
+        """
+        Same inputs without total_monthly_wage -> warning present, amount uncapped (285000).
+        
+        Example: 30 years (365*30 days), basic 10000, NO total_monthly_wage.
+        """
+        start = date(1996, 1, 1)
+        end = start + timedelta(days=365*30)  # Exactly 30 years
         
         result = calculate_gratuity(
             start_date=start,
@@ -210,47 +237,56 @@ class TestGratuityCalculation:
             termination_reason="employer_termination"
         )
         
-        # Cap is 24 × basic = 240,000
-        cap = 24 * 10000
-        
-        # Result should not exceed cap
-        assert result.amount <= cap
-        
-        # With 20 years, actual gratuity is ~185k, so no cap applied
-        assert result.amount == pytest.approx(185000, abs=100)
+        assert result.amount == pytest.approx(285000, abs=100)
+        assert result.warning is not None
+        assert len(result.warning) > 0
 
 
 class TestResignationGratuity:
-    """
-    Test resignation gratuity calculation.
+    """Test resignation gratuity calculation."""
     
-    NOTE: rules.yaml currently has null values for resignation percentages.
-    These tests will raise RuleNotVerifiedError until values are verified.
-    """
-    
-    def test_resignation_before_1_year_raises_error(self):
-        """Resignation < 1 year should raise RuleNotVerifiedError (percentage is null)."""
-        with pytest.raises(RuleNotVerifiedError) as exc_info:
-            calculate_gratuity(
-                start_date=date(2026, 1, 1),
-                end_date=date(2026, 10, 1),
-                basic_salary=5000,
-                termination_reason="resignation"
-            )
+    def test_resignation_under_1_year(self):
+        """
+        Resignation < 1 year -> amount 0 with warning.
         
-        assert "resignation_gratuity" in str(exc_info.value).lower()
-    
-    def test_resignation_1_to_5_years_raises_error(self):
-        """Resignation 1-5 years should raise RuleNotVerifiedError (percentage is null)."""
-        with pytest.raises(RuleNotVerifiedError) as exc_info:
-            calculate_gratuity(
-                start_date=date(2023, 1, 1),
-                end_date=date(2026, 1, 1),
-                basic_salary=7000,
-                termination_reason="resignation"
-            )
+        Example: 10 months service, basic 5000, resignation.
+        """
+        start = date(2026, 1, 1)
+        end = date(2026, 10, 1)  # ~9 months
         
-        assert "resignation_gratuity" in str(exc_info.value).lower()
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=5000,
+            termination_reason="resignation"
+        )
+        
+        assert result.amount == 0
+        assert result.warning is not None
+        assert len(result.warning) > 0
+    
+    def test_resignation_3_years_same_as_termination(self):
+        """
+        Resignation 3 years, basic 7000 -> same amount as employer termination (14700).
+        
+        Calculation:
+        - Years 1-3: 3 years × 21 days/year = 63 days
+        - Daily wage: 7000 / 30 = 233.33
+        - Gratuity: 63 × 233.33 = 14,699.79 ≈ 14,700
+        """
+        start = date(2023, 1, 1)
+        end = start + timedelta(days=365*3)  # Exactly 3 years
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            termination_reason="resignation"
+        )
+        
+        assert result.amount == pytest.approx(14700, abs=1)
+        assert result.days_earned == 63
+        assert result.daily_wage == pytest.approx(233.33, abs=0.01)
     
     def test_resignation_after_5_years_full_gratuity(self):
         """
@@ -348,22 +384,34 @@ class TestEdgeCases:
                 termination_reason="invalid_reason"
             )
     
-    def test_unverified_rule_raises_error(self):
+    def test_unverified_rule_raises_error(self, monkeypatch):
         """
         Test that using an unverified rule raises RuleNotVerifiedError.
         
-        Resignation gratuity percentages for 1-5 years are null in rules.yaml,
-        so this should raise an error.
+        Use monkeypatch to set a needed rule to None.
         """
-        with pytest.raises(RuleNotVerifiedError) as exc_info:
+        # Mock load_rules to return a dict with rate_first_5_years set to None
+        def mock_load_rules():
+            return {
+                'gratuity': {
+                    'calculation': {
+                        'rate_first_5_years': None,  # Unverified rule
+                        'rate_after_5_years': 30,
+                        'boundary_days': 1825
+                    }
+                }
+            }
+        
+        # Patch the load_rules function in the gratuity module
+        monkeypatch.setattr('app.rules.gratuity.load_rules', mock_load_rules)
+        
+        with pytest.raises(RuleNotVerifiedError):
             calculate_gratuity(
                 start_date=date(2023, 1, 1),
                 end_date=date(2026, 1, 1),
                 basic_salary=7000,
-                termination_reason="resignation"
+                termination_reason="employer_termination"
             )
-        
-        assert "resignation_gratuity" in str(exc_info.value).lower() or "not verified" in str(exc_info.value).lower()
 
 
 class TestResultStructure:

@@ -5,6 +5,7 @@ Ensures every rule has proper source citations and the cited articles exist in s
 """
 import pytest
 import yaml
+import re
 from pathlib import Path
 
 
@@ -113,31 +114,31 @@ class TestRuleEntries:
             pytest.fail(msg)
     
     def test_verified_rules_have_source_file(self, all_rules):
-        """Rules with status='verified' must have source_file."""
+        """Rules with status='verified' or 'interpretation' must have source_file."""
         missing = []
         
         for path, rule in all_rules:
-            if rule.get('status') == 'verified':
+            if rule.get('status') in ['verified', 'interpretation']:
                 if 'source_file' not in rule or rule['source_file'] is None:
                     missing.append(path)
         
         if missing:
-            msg = "Verified rules missing source_file:\n"
+            msg = "Verified/interpretation rules missing source_file:\n"
             for path in missing:
                 msg += f"  {path}\n"
             pytest.fail(msg)
     
     def test_verified_rules_have_article(self, all_rules):
-        """Rules with status='verified' must have article number."""
+        """Rules with status='verified' or 'interpretation' must have article number."""
         missing = []
         
         for path, rule in all_rules:
-            if rule.get('status') == 'verified':
+            if rule.get('status') in ['verified', 'interpretation']:
                 if 'article' not in rule or rule['article'] is None:
                     missing.append(path)
         
         if missing:
-            msg = "Verified rules missing article:\n"
+            msg = "Verified/interpretation rules missing article:\n"
             for path in missing:
                 msg += f"  {path}\n"
             pytest.fail(msg)
@@ -160,9 +161,9 @@ class TestRuleEntries:
             pytest.fail(msg)
     
     def test_cited_articles_exist_in_source(self, all_rules):
-        """
+        r"""
         Verify that cited article numbers appear in the source text.
-        Looks for "Article (N)" or "Article N" in the extracted text.
+        Uses regex ^\s*Article\s*\(\s*N\s*\) anchored to line start to avoid cross-references.
         """
         missing_articles = []
         
@@ -183,21 +184,21 @@ class TestRuleEntries:
                 # Already caught by test_source_files_exist
                 continue
             
-            # Check if article appears in text
-            # Try formats: "Article (N)", "Article N", "Article(N)"
+            # Build regex pattern anchored to line start
             article_str = str(article)
-            patterns = [
-                f"Article ({article_str})",
-                f"Article {article_str}",
-                f"Article({article_str})"
-            ]
             
             # Special case for "Annex"
             if article_str.lower() == "annex":
-                patterns.append("Annex No.")
-                patterns.append("ANNEX")
-            
-            found = any(pattern in source_text for pattern in patterns)
+                # Check for "Annex No." or "ANNEX" at line start
+                pattern = re.compile(r'^\s*(Annex|ANNEX)', re.MULTILINE)
+                found = pattern.search(source_text) is not None
+            else:
+                # Use whitespace-tolerant regex: ^\s*Article\s*\(\s*N\s*\)
+                pattern = re.compile(
+                    r'^\s*Article\s*\(\s*' + re.escape(article_str) + r'\s*\)',
+                    re.MULTILINE
+                )
+                found = pattern.search(source_text) is not None
             
             if not found:
                 missing_articles.append((path, source_file, article))
