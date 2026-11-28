@@ -23,10 +23,12 @@ gratuity:
     year_days: 365
     month_days: 30
     daily_wage_calculation: "basic_salary / 30"
+    end_date_convention: "end_date is the last working day, not counted in service_days"
     source_file: "labour-law-33-2021.pdf"
     article: 67
     clause: null
-    status: "verified"
+    status: "interpretation"
+    note: "Law is silent on whether the last day is counted; this is the implementation convention"
   
   # Eligibility requirements (Article 51)
   eligibility:
@@ -49,10 +51,6 @@ gratuity:
   # Calculation formula (Article 51)
   calculation:
     formula_description: "Proportional calculation based on service days"
-    source_file: "labour-law-33-2021.pdf"
-    article: 51
-    clause: "2-3"
-    status: "verified"
     
     # Service calculation parameters
     boundary_days: 1825  # 5 years * 365 days
@@ -61,7 +59,7 @@ gratuity:
     description: "21 days per year for first 5 years, 30 days per year after"
     source_file: "labour-law-33-2021.pdf"
     article: 51
-    clause: "2(a)(b)"
+    clause: "2(a)(b), 3"
     status: "verified"
     
     # Partial years (Article 51(3))

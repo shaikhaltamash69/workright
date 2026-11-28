@@ -87,9 +87,10 @@ def calculate_gratuity(
     
     Args:
         start_date: Employment start date
-        end_date: Employment end date
+        end_date: Last working day (not counted in service calculation)
         basic_salary: Last basic wage received
-        termination_reason: 'employer_termination' or 'resignation'
+        termination_reason: One of: 'employer_termination', 'resignation', 'dismissal',
+                           'contract_expiry', 'mutual_agreement' (all pay 100%)
         total_monthly_wage: Total monthly wage (basic + allowances) for cap calculation
         unpaid_absence_days: Days of unpaid absence to deduct from service
     
@@ -110,10 +111,33 @@ def calculate_gratuity(
     if basic_salary <= 0:
         raise InvalidInputError("basic_salary must be positive")
     
-    if termination_reason not in ['employer_termination', 'resignation']:
+    if unpaid_absence_days < 0:
+        raise InvalidInputError("unpaid_absence_days cannot be negative")
+    
+    total_employment_days = (end_date - start_date).days
+    if unpaid_absence_days > total_employment_days:
+        raise InvalidInputError(
+            f"unpaid_absence_days ({unpaid_absence_days}) cannot exceed total employment days ({total_employment_days})"
+        )
+    
+    if total_monthly_wage is not None and total_monthly_wage < basic_salary:
+        raise InvalidInputError(
+            "total_monthly_wage cannot be less than basic_salary "
+            "(total wage includes basic salary plus allowances)"
+        )
+    
+    # Valid termination reasons (all pay 100% per Article 51)
+    valid_reasons = [
+        'employer_termination',
+        'resignation',
+        'dismissal',
+        'contract_expiry',
+        'mutual_agreement'
+    ]
+    if termination_reason not in valid_reasons:
         raise InvalidInputError(
             f"Invalid termination_reason: {termination_reason}. "
-            "Must be 'employer_termination' or 'resignation'"
+            f"Must be one of: {', '.join(valid_reasons)}"
         )
     
     # Load all required rules using _require
@@ -124,8 +148,7 @@ def calculate_gratuity(
     rate_first_5_years = _require(rules, 'gratuity', 'calculation', 'rate_first_5_years')
     rate_after_5_years = _require(rules, 'gratuity', 'calculation', 'rate_after_5_years')
     
-    # Calculate service days
-    total_employment_days = (end_date - start_date).days
+    # Calculate service days (total_employment_days already calculated in validation)
     service_days = total_employment_days - unpaid_absence_days
     
     # Check minimum service requirement
@@ -140,7 +163,7 @@ def calculate_gratuity(
                 f"Service days: {service_days} (less than minimum {minimum_service_days} days)\n"
                 "No gratuity earned - minimum 1 year service required"
             ),
-            percentage_applied=100,
+            percentage_applied=0,
             cap_applied=False,
             warning="Service less than 1 year - minimum 1 year required for gratuity"
         )

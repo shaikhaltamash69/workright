@@ -384,6 +384,99 @@ class TestEdgeCases:
                 termination_reason="invalid_reason"
             )
     
+    def test_negative_unpaid_absence_raises_error(self):
+        """Negative unpaid_absence_days should raise InvalidInputError."""
+        with pytest.raises(InvalidInputError):
+            calculate_gratuity(
+                start_date=date(2023, 1, 1),
+                end_date=date(2026, 1, 1),
+                basic_salary=7000,
+                unpaid_absence_days=-10,
+                termination_reason="employer_termination"
+            )
+    
+    def test_unpaid_absence_exceeds_employment_raises_error(self):
+        """unpaid_absence_days exceeding total employment days should raise InvalidInputError."""
+        with pytest.raises(InvalidInputError):
+            calculate_gratuity(
+                start_date=date(2023, 1, 1),
+                end_date=date(2026, 1, 1),
+                basic_salary=7000,
+                unpaid_absence_days=2000,  # More than 3 years
+                termination_reason="employer_termination"
+            )
+    
+    def test_total_wage_less_than_basic_raises_error(self):
+        """total_monthly_wage less than basic_salary should raise InvalidInputError."""
+        with pytest.raises(InvalidInputError):
+            calculate_gratuity(
+                start_date=date(2023, 1, 1),
+                end_date=date(2026, 1, 1),
+                basic_salary=7000,
+                total_monthly_wage=5000,  # Less than basic
+                termination_reason="employer_termination"
+            )
+    
+    def test_dismissal_termination_reason(self):
+        """Test that 'dismissal' is accepted as a termination reason."""
+        start = date(2023, 1, 1)
+        end = start + timedelta(days=365*3)
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            termination_reason="dismissal"
+        )
+        
+        assert result.amount == pytest.approx(14700, abs=1)
+        assert result.percentage_applied == 100
+    
+    def test_contract_expiry_termination_reason(self):
+        """Test that 'contract_expiry' is accepted as a termination reason."""
+        start = date(2023, 1, 1)
+        end = start + timedelta(days=365*3)
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            termination_reason="contract_expiry"
+        )
+        
+        assert result.amount == pytest.approx(14700, abs=1)
+        assert result.percentage_applied == 100
+    
+    def test_mutual_agreement_termination_reason(self):
+        """Test that 'mutual_agreement' is accepted as a termination reason."""
+        start = date(2023, 1, 1)
+        end = start + timedelta(days=365*3)
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            termination_reason="mutual_agreement"
+        )
+        
+        assert result.amount == pytest.approx(14700, abs=1)
+        assert result.percentage_applied == 100
+    
+    def test_under_1_year_percentage_is_zero(self):
+        """Service < 1 year should return percentage_applied=0."""
+        start = date(2026, 1, 1)
+        end = start + timedelta(days=300)
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            termination_reason="employer_termination"
+        )
+        
+        assert result.amount == 0
+        assert result.percentage_applied == 0
+    
     def test_unverified_rule_raises_error(self, monkeypatch):
         """
         Test that using an unverified rule raises RuleNotVerifiedError.
