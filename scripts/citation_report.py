@@ -26,12 +26,13 @@ def find_article_title(source_file, article_num):
         lines = f.readlines()
     
     article_str = str(article_num)
-    # Look for lines starting with "Article (N)" or "Article N"
+    # Look for lines starting with "Article (N)" or "Article (N )" with optional spaces
+    # The law PDF prints "Article (3 )" with space before closing paren
+    import re
+    pattern = re.compile(r'^\s*Article\s*\(\s*' + re.escape(article_str) + r'\s*\)', re.IGNORECASE)
+    
     for i, line in enumerate(lines):
-        line_stripped = line.strip()
-        if (line_stripped.startswith(f"Article ({article_str})") or 
-            line_stripped == f"Article {article_str}" or
-            (article_str.lower() == "annex" and "Annex No." in line)):
+        if pattern.match(line) or (article_str.lower() == "annex" and "Annex No." in line):
             # Title is typically the next non-empty line
             for j in range(i+1, min(i+5, len(lines))):
                 next_line = lines[j].strip()

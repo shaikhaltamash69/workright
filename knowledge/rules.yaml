@@ -61,7 +61,6 @@ gratuity:
     description: "21 days per year for first 5 years, 30 days per year after"
     source_file: "labour-law-33-2021.pdf"
     article: 51
-    article_title: "End of Service Bonus"
     clause: "2(a)(b)"
     status: "verified"
     
@@ -92,7 +91,6 @@ gratuity:
     formula: "total_gratuity <= 24 * total_monthly_wage"
     source_file: "labour-law-33-2021.pdf"
     article: 51
-    article_title: "End of Service Bonus"
     clause: 6
     status: "interpretation"
     interpretation_note: >
@@ -285,7 +283,6 @@ wages:
   wps_exclusions:
     source_file: "wps-ministerial-resolution-340-2026.pdf"
     article: 4
-    article_title: "Cases Excluded from Wage Protection System"
     status: "verified"
     for_routing: "Use to determine if worker is covered by WPS"
     exclusions:
@@ -330,10 +327,9 @@ disputes:
   # Court referral timeline (Exec Regs Article 31)
   court_referral:
     days: 14
-    description: "14 days from conciliation failure to refer to court"
+    description: "Ministry refers the dispute to court within 14 days as of the application date (Exec Regs Art 31(2))"
     source_file: "exec-regs-cabinet-1-2022.pdf"
     article: 31
-    article_title: "Individual Labour Disputes"
     clause: 2
     status: "interpretation"
     conflict_note: "Exec Regs Art 31(2) states 14 days vs Law Art 54(2)-(4) as amended (MOHRE decides claims <= AED 50,000; court challenge within 15 working days). Law prevails over Exec Regs."
@@ -513,7 +509,6 @@ termination:
     scope: "Article 47(1) - applies when termination is because of proven serious complaint or lawsuit by worker"
     source_file: "labour-law-33-2021.pdf"
     article: 47
-    article_title: "Compensation in Case of Unlawful Termination of Employment Contract"
     clause: 1
     status: "verified"
   

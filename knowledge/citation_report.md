@@ -4,15 +4,15 @@ Generated to verify that article citations match the actual article titles in so
 
 | Rule Path | Source File | Article | Heading Title | Description |
 |-----------|-------------|---------|---------------|-------------|
-| contracts.copies | labour-law-33 | 8 | [ARTICLE 8 NOT FOUND] |  |
+| contracts.copies | labour-law-33 | 8 | Employment Contract |  |
 | contracts.language | labour-law-33 | 66 | Adopted Language |  |
 | contracts.mandatory_fields | exec-regs-cabinet-1 | 10 | Employment Contract |  |
 | contracts.notice_period | labour-law-33 | 43 | Employment Contract Termination Warning |  |
 | contracts.probation | labour-law-33 | 9 | Probation Period |  |
 | contracts.prohibited.recruitment_fees | labour-law-33 | 6 | Recruitment and Employment of Workers |  |
-| contracts.prohibited.withheld_documents | labour-law-33 | 13 | [ARTICLE 13 NOT FOUND] |  |
-| contracts.term | labour-law-33 | 8 | [ARTICLE 8 NOT FOUND] | Article 8(3) amended - no 3-year cap |
-| disputes.court_referral | exec-regs-cabinet-1 | 31 | Individual Labour Disputes | 14 days from conciliation failure to refer to court |
+| contracts.prohibited.withheld_documents | labour-law-33 | 13 | Employer's Obligations |  |
+| contracts.term | labour-law-33 | 8 | Employment Contract | Article 8(3) amended - no 3-year cap |
+| disputes.court_referral | exec-regs-cabinet-1 | 31 | Individual Labour Disputes | Ministry refers the dispute to court within 14 days as of the application date ( |
 | disputes.final_payment | labour-law-33 | 53 | Payment of Worker's Entitlement at the End of the Contract | Pay within 14 days of contract end |
 | disputes.leave_without_notice | labour-law-33 | 45 | Cases of Worker Leaving Work Without Warning | Must notify MOHRE 14 working days before |
 | disputes.mohre_jurisdiction | labour-law-33 | 54 | Individual Labor Disputes | MOHRE decides claims up to AED 50,000 |
@@ -35,7 +35,7 @@ Generated to verify that article citations match the actual article titles in so
 | leave.annual_leave | labour-law-33 | 29 | Annual leave | 30 days per year after completing service period |
 | leave.partial_year | labour-law-33 | 29 | Annual leave | 2 days per month for 6-12 months service |
 | leave.unused_leave_payment | labour-law-33 | 29 | Annual leave |  |
-| scope.excluded_categories | labour-law-33 | 3 | [ARTICLE 3 NOT FOUND] |  |
+| scope.excluded_categories | labour-law-33 | 3 | Scope of Application |  |
 | termination.unlawful_termination_compensation | labour-law-33 | 47 | Unlawful Termination of Worker's Service | Up to 3 months' wage compensation for termination due to proven serious complain |
 | termination.waiver_of_rights | labour-law-33 | 65 | Final Provisions | Any waiver of rights that violates the law is void |
 | wage_deductions | labour-law-33 | 25 | Cases of Deduction from Worker's Wage |  |
