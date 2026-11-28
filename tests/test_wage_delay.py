@@ -20,8 +20,8 @@ class TestWageDelayTimeline:
         Only day 2 should trigger (warnings).
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 4),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 4),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -29,7 +29,7 @@ class TestWageDelayTimeline:
         )
         
         assert result.status == "delayed"
-        assert result.due_date == date(2024, 11, 1)
+        assert result.due_date == date(2026, 11, 1)
         assert result.days_since_due == 3
         assert len(result.actions_triggered) == 1
         assert result.actions_triggered[0].day == 2
@@ -44,8 +44,8 @@ class TestWageDelayTimeline:
         Day 11 should NOT trigger (requires repeat).
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 17),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 17),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -54,7 +54,7 @@ class TestWageDelayTimeline:
         
         assert result.status == "delayed"
         assert result.days_since_due == 16
-        assert len(result.actions_triggered) == 3
+        assert len(result.actions_triggered) == 4  # day 2, 5, 16 (2 actions)
         
         days = [action.day for action in result.actions_triggered]
         assert 2 in days
@@ -70,8 +70,8 @@ class TestWageDelayTimeline:
         Should include executive instrument (< 50 workers).
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 22),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 22),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -94,8 +94,8 @@ class TestWageDelayTimeline:
         Should have warning about filing complaint.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 22),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 22),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -120,8 +120,8 @@ class TestWageDelayTimeline:
         Should be treated as paid with lawful deductions.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=4500,
@@ -141,8 +141,8 @@ class TestWageDelayTimeline:
         Below 85% threshold, should be delayed.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=4000,
@@ -159,8 +159,8 @@ class TestWageDelayTimeline:
         Worker with absconding report is excluded from WPS.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -179,8 +179,8 @@ class TestWageDelayTimeline:
         Test that only the documented exclusion codes are recognized.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -199,9 +199,9 @@ class TestWageDelayTimeline:
         Payment on due date is on time.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
-            paid_date=date(2024, 11, 1),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
+            paid_date=date(2026, 11, 1),
             amount_due=5000,
             amount_received=5000,
             employer_workers=30
@@ -218,8 +218,8 @@ class TestWageDelayTimeline:
         Lawful deductions exceeding 50% cap should trigger warning.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=4300,  # 86%
@@ -238,9 +238,9 @@ class TestWageDelayTimeline:
         Payment was complete but late, so show which actions would have applied.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 25),
-            paid_date=date(2024, 11, 21),  # 20 days late
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 25),
+            paid_date=date(2026, 11, 21),  # 20 days late
             amount_due=5000,
             amount_received=5000,
             employer_workers=30
@@ -266,9 +266,9 @@ class TestWageDelayTimeline:
         Before fix this returned empty actions_triggered.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 12, 1),
-            paid_date=date(2024, 11, 10),  # Partial payment 10 days late
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 12, 1),
+            paid_date=date(2026, 11, 10),  # Partial payment 10 days late
             amount_due=5000,
             amount_received=1000,
             employer_workers=30
@@ -292,9 +292,9 @@ class TestWageDelayTimeline:
         Partial payment late -> "delayed" plus the days-counted warning.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 25),
-            paid_date=date(2024, 11, 15),  # Late
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 25),
+            paid_date=date(2026, 11, 15),  # Late
             amount_due=5000,
             amount_received=3000,  # Partial
             employer_workers=30
@@ -308,8 +308,8 @@ class TestWageDelayTimeline:
         paid_date None but amount_received == amount_due -> warning present.
         """
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=5000,
@@ -328,8 +328,8 @@ class TestWageDelayTimeline:
         """
         # Without 2-month flag
         result1 = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 22),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 22),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -343,8 +343,8 @@ class TestWageDelayTimeline:
         
         # With 2-month flag
         result2 = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 22),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 22),
             paid_date=None,
             amount_due=5000,
             amount_received=0,
@@ -372,8 +372,8 @@ class TestWageDelayTimeline:
         
         for workers, days, repeat_6mo, repeat_2mo in scenarios:
             result = check_wage_delay(
-                wage_month_end=date(2024, 10, 31),
-                as_of_date=date(2024, 10, 31) + timedelta(days=days+1),
+                wage_month_end=date(2026, 10, 31),
+                as_of_date=date(2026, 10, 31) + timedelta(days=days+1),
                 paid_date=None,
                 amount_due=5000,
                 amount_received=0,
@@ -417,6 +417,234 @@ class TestWageDelayTimeline:
             else:
                 assert forbidden_str not in wage_delay_content, f"Found hardcoded '{forbidden_str}' in wage_delay.py"
                 assert forbidden_str not in gratuity_content, f"Found hardcoded '{forbidden_str}' in gratuity.py"
+    
+    def test_60_workers_22_days_has_collective_dispute_and_attachment(self):
+        """
+        60 workers, 22 days unpaid -> collective dispute + attachment/travel ban present.
+        
+        Row 6 applies to 50+ workers with collective dispute procedures.
+        Attachment and travel ban should be present for all sizes.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 23),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=60
+        )
+        
+        assert result.status == "delayed"
+        assert result.days_since_due == 22
+        
+        # Should have collective dispute action
+        actions_text = [a.action for a in result.actions_triggered]
+        assert any("Collective labour dispute" in a for a in actions_text)
+        
+        # Attachment and travel ban should NOT be present (tied to <50 executive instrument)
+        assert not any("attachment" in a.lower() for a in actions_text)
+        assert not any("travel ban" in a.lower() for a in actions_text)
+    
+    def test_construction_sector_same_owner_50_unpaid_collective_dispute(self):
+        """
+        10 workers, sector=construction, unpaid_workers_same_owner=60, day 22.
+        
+        Same-owner path: construction sector with 50+ unpaid across same owner -> collective dispute.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 23),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=10,
+            sector="construction",
+            unpaid_workers_same_owner=60
+        )
+        
+        assert result.status == "delayed"
+        assert result.days_since_due == 22
+        
+        # Should have collective dispute action via same-owner path
+        actions_text = [a.action for a in result.actions_triggered]
+        assert any("Collective labour dispute" in a for a in actions_text)
+    
+    def test_retail_sector_same_owner_no_collective_dispute(self):
+        """
+        10 workers, sector=retail, unpaid_workers_same_owner=60, day 22.
+        
+        Retail not in covered sectors -> no same-owner path -> executive instrument only.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 23),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=10,
+            sector="retail",
+            unpaid_workers_same_owner=60
+        )
+        
+        assert result.status == "delayed"
+        assert result.days_since_due == 22
+        
+        # Should NOT have collective dispute (retail not in covered sectors)
+        actions_text = [a.action for a in result.actions_triggered]
+        assert not any("Collective labour dispute" in a for a in actions_text)
+        
+        # Should have executive instrument instead
+        assert any("Executive instrument" in a for a in actions_text)
+    
+    def test_paid_late_with_excessive_deductions_has_warning(self):
+        """
+        Paid late with lawful_deductions > 50% of amount_due -> warning present.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 25),
+            paid_date=date(2026, 11, 10),
+            amount_due=5000,
+            amount_received=2000,
+            lawful_deductions=3000,  # 60% of 5000
+            employer_workers=30
+        )
+        
+        assert result.status == "paid_late"
+        
+        # Should have warning about exceeding 50% cap
+        assert any("50% cap" in w for w in result.warnings)
+    
+    def test_day_16_has_two_actions(self):
+        """
+        Day 16 should trigger both dispute registration AND work permit suspension.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 17),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=30
+        )
+        
+        assert result.status == "delayed"
+        assert result.days_since_due == 16
+        
+        # Should have both day 16 actions
+        day_16_actions = [a for a in result.actions_triggered if a.day == 16]
+        assert len(day_16_actions) == 2
+        
+        actions_text = [a.action for a in day_16_actions]
+        assert any("dispute" in a.lower() for a in actions_text)
+        assert any("work permits" in a.lower() for a in actions_text)
+    
+    def test_wps_compliance_warning_on_delayed_with_actions(self):
+        """
+        Delayed status with actions should include 85% compliance warning.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=30
+        )
+        
+        assert result.status == "delayed"
+        assert len(result.actions_triggered) > 0
+        
+        # Should have warning about 85% threshold
+        assert any("85%" in w and "non-compliant" in w for w in result.warnings)
+    
+    def test_effective_date_before_resolution_340(self):
+        """
+        Due date before effective date (2026-06-01) -> no Annex actions, warning present.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2026, 4, 30),
+            as_of_date=date(2026, 5, 10),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=30
+        )
+        
+        assert result.status == "delayed"
+        
+        # Should have NO actions (Resolution 340 not in effect)
+        assert len(result.actions_triggered) == 0
+        
+        # Should have warning about effective date
+        assert any("2026-06-01" in w and "previous resolution" in w for w in result.warnings)
+    
+    def test_effective_date_boundaries(self):
+        """
+        Due date exactly 2026-06-01 IS covered (actions listed).
+        Due date 2026-05-31 (day before) is NOT covered.
+        """
+        # Due date 2026-05-31 (before effective date) - NOT covered
+        result_before = check_wage_delay(
+            wage_month_end=date(2026, 4, 30),
+            as_of_date=date(2026, 5, 10),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=30
+        )
+        
+        assert result_before.status == "delayed"
+        assert len(result_before.actions_triggered) == 0
+        assert any("2026-06-01" in w for w in result_before.warnings)
+        
+        # Due date exactly 2026-06-01 (effective date) - IS covered
+        result_on = check_wage_delay(
+            wage_month_end=date(2026, 5, 31),
+            as_of_date=date(2026, 6, 10),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=30
+        )
+        
+        assert result_on.status == "delayed"
+        assert result_on.due_date == date(2026, 6, 1)
+        assert len(result_on.actions_triggered) > 0  # Actions should be listed
+        assert not any("2026-06-01" in w and "previous resolution" in w for w in result_on.warnings)
+    
+    @pytest.mark.parametrize("days,paid_date_offset,amount_received", [
+        (10, None, 0),           # Unpaid
+        (10, 10, 5000),          # Paid late
+        (10, 10, 2000),          # Partial late
+    ])
+    def test_three_branches_give_identical_actions(self, days, paid_date_offset, amount_received):
+        """
+        Unpaid, paid_late, and partial_late branches should give identical actions for same day count.
+        
+        All three scenarios with 10 days should trigger the same day 2, 5 actions.
+        """
+        wage_month_end = date(2026, 10, 31)
+        as_of_date = date(2026, 11, 1) + timedelta(days=days)
+        paid_date = date(2026, 11, 1) + timedelta(days=paid_date_offset) if paid_date_offset else None
+        
+        result = check_wage_delay(
+            wage_month_end=wage_month_end,
+            as_of_date=as_of_date,
+            paid_date=paid_date,
+            amount_due=5000,
+            amount_received=amount_received,
+            employer_workers=30
+        )
+        
+        # All should have same day counts in actions
+        days_in_actions = [a.day for a in result.actions_triggered]
+        
+        # For 10 days, should have day 2 and 5
+        assert 2 in days_in_actions
+        assert 5 in days_in_actions
+        assert 11 not in days_in_actions  # No repeat flag
+        assert 16 not in days_in_actions  # Only 10 days
 
 
 class TestEdgeCases:
@@ -426,8 +654,8 @@ class TestEdgeCases:
         """as_of_date before wage_month_end should raise error."""
         with pytest.raises(InvalidInputError):
             check_wage_delay(
-                wage_month_end=date(2024, 10, 31),
-                as_of_date=date(2024, 10, 15),
+                wage_month_end=date(2026, 10, 31),
+                as_of_date=date(2026, 10, 15),
                 paid_date=None,
                 amount_due=5000,
                 amount_received=0,
@@ -438,8 +666,8 @@ class TestEdgeCases:
         """Negative amount_due should raise error."""
         with pytest.raises(InvalidInputError):
             check_wage_delay(
-                wage_month_end=date(2024, 10, 31),
-                as_of_date=date(2024, 11, 10),
+                wage_month_end=date(2026, 10, 31),
+                as_of_date=date(2026, 11, 10),
                 paid_date=None,
                 amount_due=-5000,
                 amount_received=0,
@@ -450,8 +678,8 @@ class TestEdgeCases:
         """Negative amount_received should raise error."""
         with pytest.raises(InvalidInputError):
             check_wage_delay(
-                wage_month_end=date(2024, 10, 31),
-                as_of_date=date(2024, 11, 10),
+                wage_month_end=date(2026, 10, 31),
+                as_of_date=date(2026, 11, 10),
                 paid_date=None,
                 amount_due=5000,
                 amount_received=-100,
@@ -462,8 +690,8 @@ class TestEdgeCases:
         """employer_workers omitted -> TypeError."""
         with pytest.raises(TypeError):
             check_wage_delay(
-                wage_month_end=date(2024, 10, 31),
-                as_of_date=date(2024, 11, 10),
+                wage_month_end=date(2026, 10, 31),
+                as_of_date=date(2026, 11, 10),
                 paid_date=None,
                 amount_due=5000,
                 amount_received=0
@@ -476,8 +704,8 @@ class TestResultStructure:
     def test_result_has_required_fields(self):
         """Verify WageDelayResult structure matches requirements."""
         result = check_wage_delay(
-            wage_month_end=date(2024, 10, 31),
-            as_of_date=date(2024, 11, 10),
+            wage_month_end=date(2026, 10, 31),
+            as_of_date=date(2026, 11, 10),
             paid_date=None,
             amount_due=5000,
             amount_received=0,

@@ -200,6 +200,9 @@ wages:
   citation: "Ministerial Resolution No. 340 of 2026"
   source_file: "wps-ministerial-resolution-340-2026.pdf"
   
+  # Effective date (Article 8)
+  effective_date: "2026-06-01"
+  
   # Payment deadline (Resolution 340, Article 1)
   payment_deadline:
     day_of_month: 1
@@ -301,11 +304,13 @@ wages:
       annex_row: 6
       action: "executive instrument, precautionary attachment, travel ban"
       max_workers_exclusive: 50
-      condition: "For establishments with fewer than 50 workers"
-      description: "Executive instrument issued for establishments under 50 workers; collective dispute if 50+"
+      same_owner_min_unpaid_workers: 50
+      condition: "For establishments with fewer than 50 workers OR same-owner establishments with 50+ unpaid in covered sectors"
+      description: "Executive instrument issued for establishments under 50 workers; collective dispute if 50+; same-owner path for covered sectors"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
-      status: "verified"
+      status: "interpretation"
+      note: "Annex row 6 Targeted Establishments column is ambiguous in extracted text; confirm layout against the PDF"
     
     prosecution:
       day: 21
@@ -317,7 +322,8 @@ wages:
       description: "Part of row 6 actions for establishments with 50+ workers"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
-      status: "verified"
+      status: "interpretation"
+      note: "Annex text is inconsistent (exceeds 50 vs 50 or more); implementation uses >=50 (conservative)"
   
   # Fine amounts
   fine_amounts:
