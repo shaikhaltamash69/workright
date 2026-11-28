@@ -4,7 +4,7 @@ Tests for wage delay check engine.
 All expected behaviors based on Resolution 340 Annex timeline.
 """
 import pytest
-from datetime import date
+from datetime import date, timedelta
 from app.rules.wage_delay import check_wage_delay, WageDelayResult
 from app.rules.exceptions import InvalidInputError
 
@@ -210,6 +210,164 @@ class TestWageDelayTimeline:
         # Should still be paid_with_lawful_deductions but with warning
         assert result.status == "paid_with_lawful_deductions"
         assert any("50% cap" in w for w in result.warnings)
+    
+    def test_paid_in_full_20_days_late(self):
+        """
+        Paid in full 20 days late -> status "paid_late", actions listed per employer size.
+        
+        Payment was complete but late, so show which actions would have applied.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 11, 25),
+            paid_date=date(2024, 11, 21),  # 20 days late
+            amount_due=5000,
+            amount_received=5000,
+            employer_workers=30
+        )
+        
+        assert result.status == "paid_late"
+        assert result.days_since_due == 20
+        
+        # Should have day 2, 5, 16 actions listed
+        days = [action.day for action in result.actions_triggered]
+        assert 2 in days
+        assert 5 in days
+        assert 16 in days
+        
+        # Should mention worker can still raise the delay
+        assert any("late" in step.lower() and "raise" in step.lower() for step in result.next_steps)
+    
+    def test_partial_payment_late(self):
+        """
+        Partial payment late -> "delayed" plus the days-counted warning.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 11, 25),
+            paid_date=date(2024, 11, 15),  # Late
+            amount_due=5000,
+            amount_received=3000,  # Partial
+            employer_workers=30
+        )
+        
+        assert result.status == "delayed"
+        assert any("days counted" in w.lower() and "unpaid balance" in w.lower() for w in result.warnings)
+    
+    def test_paid_date_none_but_amount_covers(self):
+        """
+        paid_date None but amount_received == amount_due -> warning present.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 11, 10),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=5000,
+            employer_workers=30
+        )
+        
+        assert result.status == "paid_with_lawful_deductions"
+        assert any("paid_date is missing" in w for w in result.warnings)
+    
+    def test_prosecution_requires_2_month_flag(self):
+        """
+        60 workers, 22 days, repeat_violation_within_6_months=True but 
+        repeat_violation_within_2_months=False -> no prosecution action.
+        
+        With the 2-month flag True -> prosecution action present exactly once.
+        """
+        # Without 2-month flag
+        result1 = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 11, 22),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=60,
+            repeat_violation_within_6_months=True,
+            repeat_violation_within_2_months=False
+        )
+        
+        prosecution_actions = [a for a in result1.actions_triggered if "prosecution" in a.action.lower()]
+        assert len(prosecution_actions) == 0
+        
+        # With 2-month flag
+        result2 = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 11, 22),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=60,
+            repeat_violation_within_6_months=True,
+            repeat_violation_within_2_months=True
+        )
+        
+        prosecution_actions = [a for a in result2.actions_triggered if "prosecution" in a.action.lower()]
+        assert len(prosecution_actions) == 1
+    
+    def test_actions_never_duplicated(self):
+        """
+        An action never appears twice in actions_triggered.
+        
+        Loop over several scenarios to ensure no duplicates.
+        """
+        scenarios = [
+            # Various employer sizes and day counts
+            (30, 10, False, False),
+            (60, 22, True, True),
+            (10, 25, False, False),
+            (100, 30, True, True),
+        ]
+        
+        for workers, days, repeat_6mo, repeat_2mo in scenarios:
+            result = check_wage_delay(
+                wage_month_end=date(2024, 10, 31),
+                as_of_date=date(2024, 10, 31) + timedelta(days=days+1),
+                paid_date=None,
+                amount_due=5000,
+                amount_received=0,
+                employer_workers=workers,
+                repeat_violation_within_6_months=repeat_6mo,
+                repeat_violation_within_2_months=repeat_2mo
+            )
+            
+            # Check no duplicates by comparing length
+            actions_str = [f"{a.day}:{a.action}" for a in result.actions_triggered]
+            assert len(actions_str) == len(set(actions_str)), f"Duplicate actions found for scenario: workers={workers}, days={days}"
+    
+    def test_no_hardcoded_legal_numbers(self):
+        """
+        Test that no hardcoded legal numbers appear in source code.
+        
+        Read wage_delay.py and gratuity.py and assert forbidden strings don't appear.
+        """
+        import re
+        from pathlib import Path
+        
+        # Read both source files
+        wage_delay_path = Path(__file__).parent.parent / "app" / "rules" / "wage_delay.py"
+        gratuity_path = Path(__file__).parent.parent / "app" / "rules" / "gratuity.py"
+        
+        with open(wage_delay_path, 'r', encoding='utf-8') as f:
+            wage_delay_content = f.read()
+        
+        with open(gratuity_path, 'r', encoding='utf-8') as f:
+            gratuity_content = f.read()
+        
+        # Forbidden strings
+        forbidden = ["0.50", "600590000", "Annex #"]
+        
+        for forbidden_str in forbidden:
+            # For "Annex #", check with regex to catch any number
+            if forbidden_str == "Annex #":
+                pattern = r'Annex #\d+'
+                assert not re.search(pattern, wage_delay_content), f"Found hardcoded '{forbidden_str}' pattern in wage_delay.py"
+                assert not re.search(pattern, gratuity_content), f"Found hardcoded '{forbidden_str}' pattern in gratuity.py"
+            else:
+                assert forbidden_str not in wage_delay_content, f"Found hardcoded '{forbidden_str}' in wage_delay.py"
+                assert forbidden_str not in gratuity_content, f"Found hardcoded '{forbidden_str}' in gratuity.py"
 
 
 class TestEdgeCases:
@@ -249,6 +407,17 @@ class TestEdgeCases:
                 amount_due=5000,
                 amount_received=-100,
                 employer_workers=30
+            )
+    
+    def test_employer_workers_omitted_raises_error(self):
+        """employer_workers omitted -> TypeError."""
+        with pytest.raises(TypeError):
+            check_wage_delay(
+                wage_month_end=date(2024, 10, 31),
+                as_of_date=date(2024, 11, 10),
+                paid_date=None,
+                amount_due=5000,
+                amount_received=0
             )
 
 

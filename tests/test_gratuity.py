@@ -508,8 +508,10 @@ class TestEdgeCases:
                         'month_days': 30
                     },
                     'eligibility': {
-                        'minimum_service_days': 365,
-                        'near_threshold_warning_days': 7
+                        'minimum_service_days': 365
+                    },
+                    'eligibility_warning': {
+                        'near_threshold_days': 7
                     },
                     'calculation': {
                         'rate_first_5_years': None,  # Unverified rule

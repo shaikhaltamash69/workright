@@ -33,12 +33,10 @@ gratuity:
   # Eligibility requirements (Article 51)
   eligibility:
     minimum_service_days: 365  # One year continuous service
-    near_threshold_warning_days: 7  # Warn if within N days of minimum
     source_file: "labour-law-33-2021.pdf"
     article: 51
     clause: 2
-    status: "interpretation"
-    note: "near_threshold_warning_days accounts for end_date convention ambiguity"
+    status: "verified"
     
     excluded_days:
       description: "Days of absence from work without pay not included"
@@ -49,6 +47,16 @@ gratuity:
     
     applies_to: "foreign full-time workers"
     note: "National workers covered under pension/social security legislation (Art 51(1))"
+  
+  # Eligibility warning thresholds
+  eligibility_warning:
+    near_threshold_days: 7
+    description: "Warn if service is within N days of minimum threshold"
+    source_file: "labour-law-33-2021.pdf"
+    article: 51
+    clause: 2
+    status: "interpretation"
+    note: "Accounts for end_date convention ambiguity; law is silent on whether last day counts"
   
   # Calculation formula (Article 51)
   calculation:
@@ -220,6 +228,26 @@ wages:
     status: "verified"
     note: "wage_delay_check must account for this rule"
   
+  # Total deduction cap (Labour Law Article 25)
+  deduction_cap:
+    max_total_percentage: 50
+    description: "Maximum total deduction from wage across all reasons"
+    source_file: "labour-law-33-2021.pdf"
+    article: 25
+    clause: 2
+    status: "verified"
+    note: "Individual deduction types have their own caps (20%, 5%, 25%, 5 days); total cannot exceed 50%"
+  
+  # Contact information
+  contact:
+    call_center: "600590000"
+    source: "Resolution 340 footer"
+    source_file: "wps-ministerial-resolution-340-2026.pdf"
+    article: null
+    clause: null
+    status: null
+    note: "Listed on official document footer; not tied to specific article"
+  
   # Delay consequences timeline (Annex)
   delay_timeline:
     source: "Resolution 340 Annex"
@@ -229,6 +257,7 @@ wages:
     
     day_2:
       day: 2
+      annex_row: 2
       action: "warnings"
       description: "Sending notifications and alerts to non-compliant establishments"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
@@ -237,6 +266,7 @@ wages:
     
     day_5:
       day: 5
+      annex_row: 3
       action: "work permit suspension"
       description: "Suspending the issuance of new work permits for the establishment"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
@@ -245,6 +275,7 @@ wages:
     
     day_11:
       day: 11
+      annex_row: 4
       action: "fine and Third Category reclassification"
       condition: "Only for repeat violation within 6 months"
       requires_repeat_within_months: 6
@@ -255,6 +286,7 @@ wages:
     
     day_16:
       day: 16
+      annex_row: 5
       action: "automatic dispute registration"
       min_workers: 25
       condition: "Establishments with 25+ workers OR sectors with 25+ unpaid across same owner"
@@ -266,6 +298,7 @@ wages:
     
     day_21:
       day: 21
+      annex_row: 6
       action: "executive instrument, precautionary attachment, travel ban"
       max_workers_exclusive: 50
       condition: "For establishments with fewer than 50 workers"
@@ -275,10 +308,13 @@ wages:
       status: "verified"
     
     prosecution:
+      day: 21
+      annex_row: 6
       action: "prosecution referral"
       min_workers: 50
       requires_repeat_within_months: 2
       condition: "For repeat violations within 2 consecutive months, establishments with 50+ workers"
+      description: "Part of row 6 actions for establishments with 50+ workers"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"

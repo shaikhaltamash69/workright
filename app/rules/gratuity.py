@@ -94,7 +94,7 @@ def calculate_gratuity(
     year_days = common._require(rules, 'gratuity', 'time_calculation', 'year_days')
     month_days = common._require(rules, 'gratuity', 'time_calculation', 'month_days')
     minimum_service_days = common._require(rules, 'gratuity', 'eligibility', 'minimum_service_days')
-    near_threshold_days = common._require(rules, 'gratuity', 'eligibility', 'near_threshold_warning_days')
+    near_threshold_days = common._require(rules, 'gratuity', 'eligibility_warning', 'near_threshold_days')
     boundary_days = common._require(rules, 'gratuity', 'calculation', 'boundary_days')
     rate_first_5_years = common._require(rules, 'gratuity', 'calculation', 'rate_first_5_years')
     rate_after_5_years = common._require(rules, 'gratuity', 'calculation', 'rate_after_5_years')

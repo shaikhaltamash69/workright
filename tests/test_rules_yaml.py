@@ -17,6 +17,34 @@ with open(RULES_FILE, 'r', encoding='utf-8') as f:
     RULES = yaml.safe_load(f)
 
 
+class NoDuplicatesLoader(yaml.SafeLoader):
+    """Custom YAML loader that raises error on duplicate keys."""
+    pass
+
+
+def construct_mapping_no_duplicates(loader, node):
+    """Check for duplicate keys in mapping."""
+    mapping = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=False)
+        if key in mapping:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"found duplicate key: {key}",
+                key_node.start_mark
+            )
+        value = loader.construct_object(value_node, deep=True)
+        mapping[key] = value
+    return mapping
+
+
+NoDuplicatesLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    construct_mapping_no_duplicates
+)
+
+
 def find_all_rules(data, path=""):
     """
     Recursively find all rule entries in the YAML that have 'status' field.
@@ -64,6 +92,12 @@ class TestRulesYAMLStructure:
         """Ensure rules.yaml is valid YAML."""
         assert RULES is not None
         assert isinstance(RULES, dict)
+    
+    def test_no_duplicate_keys(self):
+        """Ensure rules.yaml has no duplicate keys at any level."""
+        with open(RULES_FILE, 'r', encoding='utf-8') as f:
+            # This will raise ConstructorError if duplicates exist
+            yaml.load(f, Loader=NoDuplicatesLoader)
     
     def test_has_version(self):
         """Ensure rules.yaml has version field."""
