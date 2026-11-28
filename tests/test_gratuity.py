@@ -477,6 +477,22 @@ class TestEdgeCases:
         assert result.amount == 0
         assert result.percentage_applied == 0
     
+    def test_near_threshold_warning(self):
+        """Service within 7 days of minimum should include specific warning."""
+        start = date(2026, 1, 1)
+        end = start + timedelta(days=360)  # 5 days short
+        
+        result = calculate_gratuity(
+            start_date=start,
+            end_date=end,
+            basic_salary=7000,
+            termination_reason="employer_termination"
+        )
+        
+        assert result.amount == 0
+        assert "5 days short of 1 year" in result.warning
+        assert "confirm the last working day" in result.warning
+    
     def test_unverified_rule_raises_error(self, monkeypatch):
         """
         Test that using an unverified rule raises RuleNotVerifiedError.
@@ -487,6 +503,14 @@ class TestEdgeCases:
         def mock_load_rules():
             return {
                 'gratuity': {
+                    'time_calculation': {
+                        'year_days': 365,
+                        'month_days': 30
+                    },
+                    'eligibility': {
+                        'minimum_service_days': 365,
+                        'near_threshold_warning_days': 7
+                    },
                     'calculation': {
                         'rate_first_5_years': None,  # Unverified rule
                         'rate_after_5_years': 30,
@@ -495,8 +519,8 @@ class TestEdgeCases:
                 }
             }
         
-        # Patch the load_rules function in the gratuity module
-        monkeypatch.setattr('app.rules.gratuity.load_rules', mock_load_rules)
+        # Patch the load_rules function in the common module (now used by gratuity)
+        monkeypatch.setattr('app.rules.common.load_rules', mock_load_rules)
         
         with pytest.raises(RuleNotVerifiedError):
             calculate_gratuity(

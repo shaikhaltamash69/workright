@@ -5,11 +5,10 @@ All calculations based on knowledge/rules.yaml extracted from official sources.
 No hardcoded legal values - all loaded from rules.yaml.
 """
 from datetime import date
-from pathlib import Path
 from typing import Optional
-import yaml
 from pydantic import BaseModel
-from app.rules.exceptions import RuleNotVerifiedError, InvalidInputError
+from app.rules.exceptions import InvalidInputError, RuleNotVerifiedError
+from app.rules import common
 
 
 class GratuityResult(BaseModel):
@@ -23,55 +22,6 @@ class GratuityResult(BaseModel):
     percentage_applied: int
     cap_applied: bool
     warning: Optional[str] = None
-
-
-def load_rules() -> dict:
-    """
-    Load and parse knowledge/rules.yaml.
-    
-    This function is at module level so the monkeypatch test can replace it.
-    """
-    rules_path = Path(__file__).parent.parent.parent / "knowledge" / "rules.yaml"
-    with open(rules_path, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
-
-
-def _require(rules: dict, *path: str):
-    """
-    Navigate through nested dict and return value.
-    
-    Raises RuleNotVerifiedError if any key is missing OR the final value is None.
-    
-    Args:
-        rules: The rules dictionary
-        *path: Keys to navigate (e.g., 'gratuity', 'calculation', 'rate_first_5_years')
-    
-    Returns:
-        The value at the path
-    
-    Raises:
-        RuleNotVerifiedError: If path not found or value is None
-    """
-    current = rules
-    path_str = " -> ".join(path)
-    
-    for key in path:
-        if not isinstance(current, dict) or key not in current:
-            raise RuleNotVerifiedError(
-                rule_name=path[0] if path else "unknown",
-                field=path_str,
-                message=f"Rule not found in rules.yaml: {path_str}"
-            )
-        current = current[key]
-    
-    if current is None:
-        raise RuleNotVerifiedError(
-            rule_name=path[0] if path else "unknown",
-            field=path_str,
-            message=f"Rule value is None (not verified): {path_str}"
-        )
-    
-    return current
 
 
 def calculate_gratuity(
@@ -102,7 +52,7 @@ def calculate_gratuity(
         RuleNotVerifiedError: Required rule is missing or not verified
     """
     # Load rules
-    rules = load_rules()
+    rules = common.load_rules()
     
     # Validation
     if end_date < start_date:
@@ -141,18 +91,29 @@ def calculate_gratuity(
         )
     
     # Load all required rules using _require
-    year_days = _require(rules, 'gratuity', 'time_calculation', 'year_days')
-    month_days = _require(rules, 'gratuity', 'time_calculation', 'month_days')
-    minimum_service_days = _require(rules, 'gratuity', 'eligibility', 'minimum_service_days')
-    boundary_days = _require(rules, 'gratuity', 'calculation', 'boundary_days')
-    rate_first_5_years = _require(rules, 'gratuity', 'calculation', 'rate_first_5_years')
-    rate_after_5_years = _require(rules, 'gratuity', 'calculation', 'rate_after_5_years')
+    year_days = common._require(rules, 'gratuity', 'time_calculation', 'year_days')
+    month_days = common._require(rules, 'gratuity', 'time_calculation', 'month_days')
+    minimum_service_days = common._require(rules, 'gratuity', 'eligibility', 'minimum_service_days')
+    near_threshold_days = common._require(rules, 'gratuity', 'eligibility', 'near_threshold_warning_days')
+    boundary_days = common._require(rules, 'gratuity', 'calculation', 'boundary_days')
+    rate_first_5_years = common._require(rules, 'gratuity', 'calculation', 'rate_first_5_years')
+    rate_after_5_years = common._require(rules, 'gratuity', 'calculation', 'rate_after_5_years')
     
     # Calculate service days (total_employment_days already calculated in validation)
     service_days = total_employment_days - unpaid_absence_days
     
     # Check minimum service requirement
     if service_days < minimum_service_days:
+        # Check if near threshold (within warning range)
+        days_short = minimum_service_days - service_days
+        if days_short <= near_threshold_days:
+            warning_msg = (
+                f"Service is {days_short} days short of 1 year; "
+                "confirm the last working day, it may change the result"
+            )
+        else:
+            warning_msg = "Service less than 1 year - minimum 1 year required for gratuity"
+        
         return GratuityResult(
             amount=0.0,
             days_earned=0.0,
@@ -165,7 +126,7 @@ def calculate_gratuity(
             ),
             percentage_applied=0,
             cap_applied=False,
-            warning="Service less than 1 year - minimum 1 year required for gratuity"
+            warning=warning_msg
         )
     
     # Split service into first 5 years and after

@@ -33,10 +33,12 @@ gratuity:
   # Eligibility requirements (Article 51)
   eligibility:
     minimum_service_days: 365  # One year continuous service
+    near_threshold_warning_days: 7  # Warn if within N days of minimum
     source_file: "labour-law-33-2021.pdf"
     article: 51
     clause: 2
-    status: "verified"
+    status: "interpretation"
+    note: "near_threshold_warning_days accounts for end_date convention ambiguity"
     
     excluded_days:
       description: "Days of absence from work without pay not included"
@@ -226,41 +228,57 @@ wages:
     status: "verified"
     
     day_2:
+      day: 2
       action: "warnings"
+      description: "Sending notifications and alerts to non-compliant establishments"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"
     
     day_5:
+      day: 5
       action: "work permit suspension"
+      description: "Suspending the issuance of new work permits for the establishment"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"
     
     day_11:
+      day: 11
       action: "fine and Third Category reclassification"
       condition: "Only for repeat violation within 6 months"
+      requires_repeat_within_months: 6
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"
+      note: "Fine amounts not verified - Cabinet Resolution 21/2020 not in sources"
     
     day_16:
+      day: 16
       action: "automatic dispute registration"
+      min_workers: 25
       condition: "Establishments with 25+ workers OR sectors with 25+ unpaid across same owner"
-      sectors: ["construction", "transport and storage", "security", "cleaning", "recruitment", "domestic worker recruitment"]
+      covered_sectors: ["construction", "transport and storage", "security", "cleaning", "recruitment", "domestic worker recruitment"]
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"
+      note: "Sector alternative applies to same-owner establishments in covered sectors"
     
     day_21:
+      day: 21
       action: "executive instrument, precautionary attachment, travel ban"
-      condition: "For establishments with under 50 workers"
+      max_workers_exclusive: 50
+      condition: "For establishments with fewer than 50 workers"
+      description: "Executive instrument issued for establishments under 50 workers; collective dispute if 50+"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"
     
     prosecution:
-      condition: "For repeat violations, establishments with 50+ workers"
+      action: "prosecution referral"
+      min_workers: 50
+      requires_repeat_within_months: 2
+      condition: "For repeat violations within 2 consecutive months, establishments with 50+ workers"
       source_file: "wps-ministerial-resolution-340-2026.pdf"
       article: "Annex"
       status: "verified"
