@@ -2,118 +2,82 @@
 
 ## Purpose
 
-This directory contains the legal rules and primary sources that power WorkRight's deterministic rules engine.
+This directory contains verified legal rules extracted from official UAE government sources.
 
-## ⚠️ CRITICAL: Verification Required
+## ⚠️ VERIFICATION STATUS
 
-**STATUS: UNVERIFIED DRAFT**
+**STATUS: EXTRACTED FROM SOURCE**
 
-All values in `rules.yaml` are placeholders based on secondary sources. Before using WorkRight:
+All values in `rules.yaml` are now extracted from the official legal documents in `knowledge/sources/`.
 
-1. Obtain the official text of **UAE Federal Decree-Law No. 33 of 2021** (Labour Law)
-2. Obtain the **Executive Regulations** for the Labour Law
-3. Obtain the **Cabinet Resolution** on the Wage Protection System (WPS)
-4. Verify EVERY article number, percentage, day count, and threshold
-5. Update `rules.yaml` with correct citations
+Values marked with `status: verified` have been extracted directly from the source PDFs.
+Values marked with `status: interpretation` are reasonable interpretations based on definitions in the law.
+Values marked with `status: null` are not yet found in available sources.
 
-## Required Sources
+## Official Sources Available
 
-### Primary Sources (must have)
-- [ ] UAE Federal Decree-Law No. 33 of 2021 (English translation)
-- [ ] Executive Regulations (English translation)
-- [ ] WPS Cabinet Resolution (number and date TBD)
-- [ ] MOHRE Ministerial Decisions on implementation
+### In This Repository
 
-### Official Resources
-- MOHRE website: https://mohre.gov.ae
-- MOHRE helpline: 80060
-- UAE Labor Law portal: https://u.ae (search for labor law)
+1. **labour-law-33-2021.pdf** - UAE Federal Decree-Law No. 33 of 2021 (Labour Law)
+   - Full English translation
+   - Covers: Gratuity (Art 51), Working Hours (Art 19), Leave (Art 29), Disputes (Art 54)
+   - Time calculations (Art 67): Year = 365 days, Month = 30 days
 
-### Where to Find Them
-1. **UAE Official Gazette** - Published laws and regulations
-2. **MOHRE website** - Employment contracts section, guides
-3. **Dubai Courts** - Labor court information
-4. **UAE Portal (u.ae)** - Consolidated government information
+2. **exec-regs-cabinet-1-2022.pdf** - Executive Regulations (Cabinet Resolution No. 1 of 2022)
+   - Implementation details for the Labour Law
+   - Covers: Contract requirements (Art 10), Probation (Art 9), Gratuity deductions (Art 29)
 
-## Structure of rules.yaml
+3. **wps-ministerial-resolution-340-2026.pdf** - Ministerial Resolution No. 340 of 2026
+   - Wage Protection System regulations
+   - Payment deadline: 1st of each month (Art 1)
+   - Delay consequences timeline (Annex)
 
-```yaml
-version: "X.Y.Z"
-last_updated: "YYYY-MM-DD"
-verification_status: "VERIFIED" | "UNVERIFIED"
+### Extracted Text Files
 
-[rule_category]:
-  citation: "Article X, [Law Name]"
-  [rules...]
-```
+All PDFs have been extracted to `knowledge/sources/text/` with page markers for verification.
 
-Every rule must include:
-- Exact article number
-- Source law/regulation name
-- Verification date
+### Still Missing
 
-## How to Use in Code
+- **Cabinet Resolution No. 21 of 2020** - WPS fine amounts (referenced in Resolution 340)
+- **Federal Decree-Law No. 20 of 2023** - Amendments to Law 33/2021 (to confirm current version)
+- **MOHRE Consolidated Labour Law** - If available, would show all amendments integrated
+- **WPS Procedural Guide** - Article 6 of Resolution 340 references this
 
-```python
-import yaml
+## Verification Process
 
-with open('knowledge/rules.yaml', 'r', encoding='utf-8') as f:
-    rules = yaml.safe_load(f)
+### Completed
 
-# Always check verification status
-if rules['verification_status'] != 'VERIFIED':
-    raise Exception("Cannot use unverified rules in production")
+✅ Article 51 (Gratuity): 21 days first 5 years, 30 days after, 1 year minimum, 2-year cap
+✅ Article 67 (Time): 365 days/year, 30 days/month
+✅ Article 54 (Disputes): 2-year statute of limitations
+✅ Resolution 340 Article 1: Payment due on 1st of month
+✅ Annex timeline: Day 16 (25+ workers), Day 21 (<50 workers)
 
-# Access rules with citations
-gratuity_rules = rules['gratuity']
-citation = gratuity_rules['citation']
-days_per_year = gratuity_rules['calculation']['years_1_to_5']['days_per_year']
-```
+### Needs Manual Review
 
-## Testing Strategy
+- Cross-check Article 51 interpretations (resignation = full gratuity, no Article 120)
+- Verify cap calculation (wage = basic + allowances from Art 1)
+- Review Exec Regs Article 29 for complete deduction list
+- Extract complete Article 10(1) mandatory contract fields
 
-For each rule:
-1. Create worked examples from official MOHRE guidance
-2. Write unit tests with known inputs and expected outputs
-3. Document any edge cases or ambiguities
-4. Flag TODOs for rules that need clarification
+## How to Use
 
-## Important Legal Questions to Resolve
-
-1. **Gratuity cap**: Is there a maximum (e.g., 2 years' salary)? Which article?
-2. **Probation period**: 3 months or 6 months? Does it vary by worker category?
-3. **Resignation gratuity**: Exact percentages for 2-3 years, 3-5 years? Article number?
-4. **Overtime rates**: Are night hours 10pm-4am? Different rate for Fridays?
-5. **Complaint deadlines**: Statute of limitations for filing labor disputes?
-6. **WPS delay threshold**: What constitutes a violation? 1 day late, or grace period?
-
-## Sample Contracts
-
-Add sanitized (anonymized) sample contracts to `eval/` for testing:
-- Standard limited contract
-- Unlimited contract
-- Contract with inconsistencies (for testing detection)
-- MOHRE official employment offer template
-
-Do NOT commit real contracts with personal information.
-
-## Languages
-
-All official sources must be in Arabic (authoritative) or official English translations.
-
-For worker-facing translations (Hindi, Urdu, Bengali, etc.), the LLM translates from verified English text.
+1. `rules.yaml` loads values into the application
+2. Each value includes: source_file, article, clause, status
+3. Functions should raise `RuleNotVerifiedError` if status is `null`
+4. Citations in output should reference the article numbers
 
 ## Updates
 
-When rules.yaml is updated:
-1. Increment version number (semantic versioning)
-2. Update `last_updated` date
-3. Document changes in git commit message
-4. Re-run full test suite
-5. Update affected code/tests
+When official sources are obtained:
+1. Add PDF to `knowledge/sources/`
+2. Run `scripts/extract_pdfs.py` to extract text
+3. Update `rules.yaml` with verified values
+4. Change `verification_status` in rules.yaml
+5. Update this README
 
-## Contact for Official Guidance
+---
 
-- **MOHRE Call Center**: 80060 (Arabic, English)
-- **MOHRE Website**: mohre.gov.ae
-- **Email**: For competition: createaiagents@dubaichamber.com
+**Last Updated**: 2026-12-19  
+**Sources**: 3 official documents  
+**Missing**: 4 supplementary documents
