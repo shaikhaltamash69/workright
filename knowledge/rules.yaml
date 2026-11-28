@@ -337,6 +337,14 @@ wages:
     article: 4
     status: "verified"
     for_routing: "Use to determine if worker is covered by WPS"
+    status_codes:
+      - "court_claim"
+      - "absconding_report"
+      - "restricted_liberty"
+      - "unpaid_leave"
+      - "seafarer"
+      - "paid_abroad"
+      - "mission_permit"
     exclusions:
       - "worker with labour claim referred to court or executive instrument issued"
       - "worker with absconding report filed"

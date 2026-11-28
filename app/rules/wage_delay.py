@@ -95,20 +95,10 @@ def check_wage_delay(
     max_deduction_cap = common._require(rules, 'wages', 'deduction_cap', 'max_total_percentage') / 100
     call_center = common._require(rules, 'wages', 'contact', 'call_center')
     claim_limit_years = common._require(rules, 'disputes', 'statute_of_limitations', 'duration_years')
-    
-    # WPS exclusions
-    excluded_statuses = {
-        'court_claim',
-        'absconding_report',
-        'restricted_liberty',
-        'unpaid_leave',
-        'seafarer',
-        'paid_abroad',
-        'mission_permit'
-    }
+    excluded_status_codes = common._require(rules, 'wages', 'wps_exclusions', 'status_codes')
     
     # Check if worker is excluded from WPS
-    if worker_status & excluded_statuses:
+    if worker_status & set(excluded_status_codes):
         return WageDelayResult(
             status="not_covered_by_wps",
             due_date=wage_month_end + timedelta(days=1),
@@ -305,13 +295,100 @@ def check_wage_delay(
                 ]
             )
         else:
-            # Partial payment late - delayed
+            # Partial payment late - still delayed, calculate actions for days_since_due
+            # Need to track actions to avoid duplicates
+            action_ids = set()
+            actions_triggered = []
+            
+            # Day 2: warnings
+            if days_since_due >= day_2_day:
+                action_id = (day_2_day, 'warnings')
+                if action_id not in action_ids:
+                    action_ids.add(action_id)
+                    actions_triggered.append(WageDelayAction(
+                        day=day_2_day,
+                        action="Notifications and alerts sent to employer",
+                        citation=f"Ministerial Resolution No. 340 of 2026, Annex #{day_2_annex}"
+                    ))
+            
+            # Day 5: work permit suspension
+            if days_since_due >= day_5_day:
+                action_id = (day_5_day, 'permit_suspension')
+                if action_id not in action_ids:
+                    action_ids.add(action_id)
+                    actions_triggered.append(WageDelayAction(
+                        day=day_5_day,
+                        action="Suspension of new work permit issuance",
+                        citation=f"Ministerial Resolution No. 340 of 2026, Annex #{day_5_annex}"
+                    ))
+            
+            # Day 11: fine and reclassification (only if repeat within 6 months)
+            if days_since_due >= day_11_day and repeat_violation_within_6_months:
+                action_id = (day_11_day, 'fine_reclassification')
+                if action_id not in action_ids:
+                    action_ids.add(action_id)
+                    actions_triggered.append(WageDelayAction(
+                        day=day_11_day,
+                        action=f"Administrative fine and Third Category reclassification (repeat within {day_11_repeat_months} months)",
+                        citation=f"Ministerial Resolution No. 340 of 2026, Annex #{day_11_annex}"
+                    ))
+            
+            # Day 16: dispute registration
+            if days_since_due >= day_16_day:
+                day_16_applies = False
+                if employer_workers >= day_16_min_workers:
+                    day_16_applies = True
+                elif sector and sector in day_16_sectors and unpaid_workers_same_owner and unpaid_workers_same_owner >= day_16_min_workers:
+                    day_16_applies = True
+                
+                if day_16_applies:
+                    action_id = (day_16_day, 'dispute_registration')
+                    if action_id not in action_ids:
+                        action_ids.add(action_id)
+                        actions_triggered.append(WageDelayAction(
+                            day=day_16_day,
+                            action="Automatic registration of labour dispute",
+                            citation=f"Ministerial Resolution No. 340 of 2026, Annex #{day_16_annex}"
+                        ))
+            
+            # Day 21: executive instrument or collective dispute
+            if days_since_due >= day_21_day:
+                if employer_workers < day_21_max_workers:
+                    action_id = (day_21_day, 'executive_instrument')
+                    if action_id not in action_ids:
+                        action_ids.add(action_id)
+                        actions_triggered.append(WageDelayAction(
+                            day=day_21_day,
+                            action="Executive instrument issued; precautionary attachment; travel ban on person in charge",
+                            citation=f"Ministerial Resolution No. 340 of 2026, Annex #{day_21_annex}"
+                        ))
+                else:
+                    action_id = (day_21_day, 'collective_dispute')
+                    if action_id not in action_ids:
+                        action_ids.add(action_id)
+                        actions_triggered.append(WageDelayAction(
+                            day=day_21_day,
+                            action="Collective labour dispute registration procedures initiated",
+                            citation=f"Ministerial Resolution No. 340 of 2026, Annex #{day_21_annex}"
+                        ))
+            
+            # Prosecution check - independent, requires 50+ workers and 2-month repeat
+            if days_since_due >= prosecution_day and employer_workers >= prosecution_min_workers and repeat_violation_within_2_months:
+                action_id = (prosecution_day, 'prosecution')
+                if action_id not in action_ids:
+                    action_ids.add(action_id)
+                    actions_triggered.append(WageDelayAction(
+                        day=prosecution_day,
+                        action=f"Referral to Public Prosecution (repeat within {prosecution_repeat_months} months, {prosecution_min_workers}+ workers)",
+                        citation=f"Ministerial Resolution No. 340 of 2026, Annex #{prosecution_annex}"
+                    ))
+            
             warnings = ["Days counted to the check date for the unpaid balance"]
             return WageDelayResult(
                 status="delayed",
                 due_date=due_date,
                 days_since_due=days_since_due,
-                actions_triggered=[],
+                actions_triggered=actions_triggered,
                 next_steps=[
                     "File a complaint with MOHRE as soon as possible",
                     f"Claim limit: {claim_limit_years} years from the end of the work relationship (Labour Law Article 54(9))",

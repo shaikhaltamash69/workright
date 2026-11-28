@@ -172,6 +172,26 @@ class TestWageDelayTimeline:
         assert len(result.actions_triggered) == 0
         assert any("excluded" in step.lower() for step in result.next_steps)
     
+    def test_non_excluded_status_not_covered(self):
+        """
+        Status code not in wps_exclusions.status_codes should not trigger not_covered_by_wps.
+        
+        Test that only the documented exclusion codes are recognized.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 11, 10),
+            paid_date=None,
+            amount_due=5000,
+            amount_received=0,
+            employer_workers=30,
+            worker_status={'on_holiday'}  # Not in exclusion list
+        )
+        
+        # Should be delayed, not excluded
+        assert result.status == "delayed"
+        assert len(result.actions_triggered) > 0
+    
     def test_paid_on_due_date(self):
         """
         Paid on Nov 1 -> not delayed.
@@ -237,6 +257,35 @@ class TestWageDelayTimeline:
         
         # Should mention worker can still raise the delay
         assert any("late" in step.lower() and "raise" in step.lower() for step in result.next_steps)
+    
+    def test_partial_late_payment_has_actions(self):
+        """
+        Partial payment (1000 of 5000) paid late on Nov 10, checked Dec 1.
+        
+        Status "delayed", days=30, actions for days 2,5,16,21 (since < 50 workers).
+        Before fix this returned empty actions_triggered.
+        """
+        result = check_wage_delay(
+            wage_month_end=date(2024, 10, 31),
+            as_of_date=date(2024, 12, 1),
+            paid_date=date(2024, 11, 10),  # Partial payment 10 days late
+            amount_due=5000,
+            amount_received=1000,
+            employer_workers=30
+        )
+        
+        assert result.status == "delayed"
+        assert result.days_since_due == 30  # Dec 1 - Nov 1 = 30 days
+        
+        # Actions should be calculated for days_since_due (30 days)
+        days = [action.day for action in result.actions_triggered]
+        assert 2 in days
+        assert 5 in days
+        assert 16 in days
+        assert 21 in days
+        
+        # Should have warning about day counting
+        assert any("days counted" in w.lower() for w in result.warnings)
     
     def test_partial_payment_late(self):
         """
