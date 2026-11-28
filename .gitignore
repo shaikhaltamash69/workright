@@ -50,6 +50,8 @@ Thumbs.db
 # Real contracts with personal data (never commit)
 eval/real/
 
-# Keep template PDFs and official legal documents
-!eval/templates/*.pdf
+# Template contracts (may contain personal data)
+eval/templates/*.pdf
+
+# Keep official legal documents only
 !knowledge/sources/*.pdf
