@@ -1,4 +1,8 @@
-from app.rules.contract_check import ContractDocument, check_contracts
+from pathlib import Path
+
+import yaml
+
+from app.rules.contract_check import ContractDocument, _MANDATORY_FIELDS, _UNMAPPED_LABELS, check_contracts
 
 
 def clean(**changes):
@@ -32,9 +36,16 @@ def test_missing_mandatory_fields_are_reported():
     assert "mandatory_fields" not in result.passed_checks
 
 
-def test_salary_parts_mismatch_is_issue():
+def test_salary_parts_mismatch_is_interpretation_warning():
     result = check_contracts(None, clean(transport_allowance=500), None)
-    assert any(f.id == "salary_sum" and f.severity == "issue" for f in result.findings)
+    finding = next(f for f in result.findings if f.id == "salary_sum")
+    assert finding.severity == "warning"
+    assert finding.status == "interpretation"
+    assert finding.message == (
+        "The wage parts do not add up to the stated total; ask the employer which figure is correct. "
+        "Our legal sources require the wage and allowances to be stated (Exec Regs Art 10(1)) "
+        "but do not say the parts must sum."
+    )
 
 
 def test_specimen_employer_provided_transport_is_not_verifiable():
@@ -61,10 +72,51 @@ def test_probation_over_limit_is_issue():
     assert any(f.id == "probation" and f.severity == "issue" for f in result.findings)
 
 
-def test_notice_outside_range_is_issue_and_employer_favouring_difference_warning():
+def test_notice_outside_range_is_issue_and_employer_longer_notice_is_not_warning():
     result = check_contracts(None, clean(notice_period_days=120, notice_days_employer=60, notice_days_worker=30), None)
     assert any(f.id == "notice_period" and f.severity == "issue" for f in result.findings)
-    assert any(f.id == "notice_balance" and f.severity == "warning" for f in result.findings)
+    assert not any(f.id == "notice_balance" and f.severity == "warning" for f in result.findings)
+    assert "notice_balance" in result.passed_checks
+
+
+def test_worker_longer_notice_period_warns_with_article_43_citation():
+    result = check_contracts(None, clean(notice_days_employer=30, notice_days_worker=90), None)
+    finding = next(f for f in result.findings if f.id == "notice_balance")
+    assert finding.severity == "warning"
+    assert finding.message == "Your notice period is longer than the employer's; the law allows a difference only if it favours the worker"
+    assert "Article 43" in finding.citation
+
+
+def test_mandatory_field_labels_are_all_mapped_or_explicitly_unmapped():
+    rules_path = Path(__file__).parent.parent / "knowledge" / "rules.yaml"
+    with open(rules_path, "r", encoding="utf-8") as stream:
+        labels = set(yaml.safe_load(stream)["contracts"]["mandatory_fields"]["fields"])
+    assert set(_MANDATORY_FIELDS).isdisjoint(_UNMAPPED_LABELS)
+    assert set(_MANDATORY_FIELDS) | _UNMAPPED_LABELS == labels
+
+
+def test_missing_contract_term_is_reported_as_mandatory_field():
+    result = check_contracts(None, clean(term_months=None), None)
+    finding = next(f for f in result.findings if f.id == "mandatory_fields")
+    assert "term_months" in finding.fields
+
+
+def test_optional_missing_probation_is_not_a_missing_mandatory_field():
+    result = check_contracts(None, clean(probation_months=None), None)
+    mandatory = next((f for f in result.findings if f.id == "mandatory_fields"), None)
+    assert mandatory is None or "probation_months" not in mandatory.fields
+    assert "probation" in result.not_verifiable
+
+
+def test_unverifiable_damage_deduction_is_not_also_passed():
+    result = check_contracts(None, clean(deduction_clauses=[{"reason": "damage repair", "percent": 10}]), None)
+    assert "deduction_caps" in result.not_verifiable
+    assert "deduction_caps" not in result.passed_checks
+
+
+def test_full_time_work_pattern_accepts_underscore_case_insensitively():
+    result = check_contracts(None, clean(work_pattern="FULL_time"), None)
+    assert not any(f.id == "work_pattern" and f.severity == "info" for f in result.findings)
 
 
 def test_notice_over_90_days_is_issue_citing_law_article_43():

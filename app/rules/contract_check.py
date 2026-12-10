@@ -78,12 +78,16 @@ _MANDATORY_FIELDS = {
     "working hours": ("working_hours_per_day", "working_hours_per_week"),
     "rest days": ("weekly_rest_days",),
     "probation period (if available)": ("probation_months",),
-    "term of the contract": ("term_months",),
+    "term of contract": ("term_months",),
     "wage including benefits and allowances": (
         "total_monthly_wage", "basic_wage", "housing_allowance", "transport_allowance", "other_allowances"
     ),
     "length of annual leave": ("annual_leave_days",),
     "notice period": ("notice_period_days",),
+}
+_UNMAPPED_LABELS = {
+    "termination procedures",
+    "any other data required by Ministry",
 }
 
 
@@ -176,6 +180,8 @@ def check_contracts(
     field_meta = _value(rules, "contracts", "mandatory_fields", "fields")
     missing = []
     for label in field_meta:
+        if "(if available)" in label:
+            continue
         for attr in _MANDATORY_FIELDS.get(label, ()):
             if getattr(document, attr) is None or (attr == "id_provided" and getattr(document, attr) is False):
                 missing.append(attr)
@@ -198,7 +204,13 @@ def check_contracts(
         components = document.basic_wage + document.housing_allowance + document.transport_allowance + document.other_allowances
         if abs(components - document.total_monthly_wage) > _TOLERANCE_AED:
             meta = _rule(rules, "contracts", "mandatory_fields")
-            _record(result, "salary_sum", "issue", "The wage parts do not add up to the stated monthly total.", sum_fields, meta)
+            _record(
+                result, "salary_sum", "warning",
+                "The wage parts do not add up to the stated total; ask the employer which figure is correct. "
+                "Our legal sources require the wage and allowances to be stated (Exec Regs Art 10(1)) "
+                "but do not say the parts must sum.",
+                sum_fields, meta, "interpretation",
+            )
         else:
             result.passed_checks.append("salary_sum")
 
@@ -236,8 +248,8 @@ def check_contracts(
     if document.notice_days_employer is None or document.notice_days_worker is None:
         _missing(result, "notice_balance", [f for f in ("notice_days_employer", "notice_days_worker") if getattr(document, f) is None],
                  "Both sides' notice periods were not provided, so they cannot be compared.", notice_meta)
-    elif document.notice_days_employer > document.notice_days_worker:
-        _record(result, "notice_balance", "warning", "The employer has a longer notice period than the worker.",
+    elif document.notice_days_worker > document.notice_days_employer:
+        _record(result, "notice_balance", "warning", "Your notice period is longer than the employer's; the law allows a difference only if it favours the worker",
                 ["notice_days_employer", "notice_days_worker"], notice_meta)
     else:
         result.passed_checks.append("notice_balance")
@@ -335,9 +347,13 @@ def check_contracts(
             over.append("total deductions")
         if over:
             _record(result, "deduction_caps", "issue", "A listed deduction is above its stated percentage cap.", ["deduction_clauses"], deduction_meta)
-        if unknown or any(any(token in (clause.reason or "").lower() for token in ("damage", "repair")) for clause in document.deduction_clauses):
+        unverifiable = bool(unknown) or any(
+            any(token in (clause.reason or "").lower() for token in ("damage", "repair"))
+            for clause in document.deduction_clauses
+        )
+        if unverifiable:
             _missing(result, "deduction_caps", ["deduction_clauses"], "Some deduction limits could not be checked from the percentage details provided.", deduction_meta)
-        if not over and not unknown:
+        if not over and not unverifiable:
             result.passed_checks.append("deduction_caps")
 
     if offer is not None and contract is not None:
@@ -354,7 +370,7 @@ def check_contracts(
 
     if document.work_pattern is None:
         _missing(result, "work_pattern", ["work_pattern"], "The work pattern was not provided, so settlement support cannot be checked.", _rule(rules, "gratuity", "part_time"))
-    elif document.work_pattern.lower() not in ("full-time", "full time"):
+    elif document.work_pattern.strip().lower().replace("_", " ").replace("-", " ") != "full time":
         meta = _rule(rules, "gratuity", "part_time")
         _record(result, "work_pattern", "info", "The final-settlement calculator does not support this work pattern. Contact MOHRE.", ["work_pattern"], meta)
 
