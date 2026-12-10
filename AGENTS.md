@@ -11,7 +11,7 @@ AI agent that helps UAE migrant workers understand contracts and claim dues. It 
 6. MVP scope: contract_check, final_settlement (gratuity), wage_delay_check, complaint_pack. Domestic workers, government employees, free zones, visas: detect and route.
 
 ## Current state (update when it changes)
-- DONE: knowledge/rules.yaml (sourced from 3 official PDFs), app/rules/gratuity.py, app/rules/wage_delay.py, app/rules/common.py, app/rules/contract_check.py, app/intake/ocr.py, app/intake/redact.py, app/intake/layout.py, app/intake/uploads.py. Layout-aware MOHRE masking and synthetic regression tests are implemented; generic documents remain unsafe for LLM handoff by default.
+- DONE: knowledge/rules.yaml (sourced from 3 official PDFs), deterministic rules, local OCR/redaction, and layout-aware MOHRE intake. Both columns are retained in aligned rows, text receives NFKC normalization before redaction, and generic documents remain unsafe for LLM handoff by default.
 - NOT DONE: field extraction, agent loop, complaint pack, API, UI, voice.
 
 ## Legal sources (only these)

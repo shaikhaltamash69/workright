@@ -3,7 +3,11 @@ import socket
 import pytest
 from reportlab.pdfgen import canvas
 
-from app.intake.layout import Word, detect_template, derive_flags, english_column, mask_party_block, rebuild_lines
+from app.intake.layout import (
+    Word, detect_template, derive_flags, english_column, mask_party_block,
+    rebuild_bilingual_lines, rebuild_lines,
+)
+from app.intake.redact import normalise_text
 from app.intake.uploads import process_upload
 
 
@@ -35,6 +39,7 @@ def _make_form(path, *, include_top_anchor=True, include_bottom_anchor=True, tem
     pdf.drawString(40, 530, "Pakistan 1988-02-22")
     pdf.drawString(40, 510, "Bachelor of Arts")
     pdf.drawString(360, 590, "ARABIC_PRIVATE_NAME")
+    pdf.drawString(360, 550, "RIGHT_COLUMN_PRIVATE_PASSPORT")
     if include_bottom_anchor:
         pdf.drawString(40, 480, "Article (1)")
     pdf.drawString(40, 450, "Probation period of")
@@ -64,12 +69,13 @@ def test_layout_pipeline_masks_party_block_and_keeps_english_contract_terms(tmp_
     for private_value in (
         "Synthetic Name Example", "Example Trading LLC", "AB1234567",
         "971551234567", "1988-02-22", "Bachelor of Arts", "87654321", "99887766",
-        "ARABIC_PRIVATE_NAME", "ARABIC_COLUMN_KEEP",
+        "ARABIC_PRIVATE_NAME", "RIGHT_COLUMN_PRIVATE_PASSPORT",
     ):
         assert private_value not in result.redacted_text
     for retained in ("Article (1)", "Probation period of 6 months", "3500", "1650", "825"):
         assert retained in result.redacted_text
     assert not upload.exists()
+    assert "ARABIC_COLUMN_KEEP" in result.redacted_text
     assert "Synthetic Name Example" not in repr(result)
     assert "Synthetic Name Example" not in result.model_dump_json()
 
@@ -169,3 +175,55 @@ def test_english_column_splits_by_page_midpoint_and_rebuilds_lines():
     assert [word.text for word in english] == ["Probation", "6", "months"]
     assert [word.text for word in arabic] == ["اسم"]
     assert rebuild_lines(english) == ["Probation 6 months"]
+
+
+def test_bilingual_row_keeps_right_only_value_after_english_label():
+    words = [
+        Word("Probation period", 30, 10, 150, 15, 1, 600),
+        Word("6 months", 430, 14, 520, 19, 1, 600),
+    ]
+    assert rebuild_bilingual_lines(words) == ["Probation period || 6 months"]
+
+
+def test_bilingual_right_column_words_are_ordered_right_to_left():
+    words = [
+        Word("LEFT", 20, 10, 50, 20, 1, 600),
+        Word("RIGHT", 470, 10, 520, 20, 1, 600),
+        Word("LEFTMOST", 390, 10, 450, 20, 1, 600),
+    ]
+    assert rebuild_bilingual_lines(words) == ["LEFT || RIGHT LEFTMOST"]
+
+
+def test_clause_numbers_align_columns_when_right_baseline_is_closer_to_next_row():
+    words = [
+        Word("2.", 20, 10, 30, 15, 1, 600),
+        Word("Probation", 35, 10, 100, 15, 1, 600),
+        Word("3.", 20, 20, 30, 25, 1, 600),
+        Word("Annual leave", 35, 20, 115, 25, 1, 600),
+        Word(".2", 560, 16, 575, 21, 1, 600),
+        Word("6 months", 410, 16, 500, 21, 1, 600),
+        Word(".3", 560, 26, 575, 31, 1, 600),
+        Word("30 days", 410, 26, 500, 31, 1, 600),
+    ]
+    rows = rebuild_bilingual_lines(words)
+    assert any("2. Probation || .2 6 months" == row for row in rows)
+    assert any("3. Annual leave || .3 30 days" == row for row in rows)
+
+
+def test_nfkc_normalises_arabic_presentation_forms_before_redaction():
+    assert normalise_text("ﻳﻌﻤﻞ") == "يعمل"
+
+
+def test_smoke_script_rejects_output_outside_eval_real(tmp_path, monkeypatch):
+    from scripts.intake_smoke import main
+
+    source = tmp_path / "input.pdf"
+    source.write_bytes(b"placeholder")
+    outside = tmp_path / "redacted.txt"
+    monkeypatch.setattr(
+        "sys.argv",
+        ["intake_smoke.py", str(source), "--out", str(outside)],
+    )
+    with pytest.raises(SystemExit) as exc:
+        main()
+    assert exc.value.code == 2

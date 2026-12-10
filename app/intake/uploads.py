@@ -6,8 +6,8 @@ from typing import Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 from app.intake.ocr import OcrEngine, extract_document
-from app.intake.redact import needs_review, normalise_digits, redact
-from app.intake.layout import detect_template, derive_flags, english_column, mask_party_block, read_words, rebuild_lines
+from app.intake.redact import needs_review, normalise_text, redact
+from app.intake.layout import detect_template, derive_flags, mask_party_block, read_words, rebuild_bilingual_lines
 
 
 class IntakeResult(BaseModel):
@@ -67,14 +67,13 @@ def process_upload(path: Union[str, Path], *, engine: Optional[OcrEngine] = None
         layout_safe = False
         if template == "mohre_form":
             masked = mask_party_block(words)
-            english, _arabic_side = english_column(masked.words)
-            source_text = "\n".join(rebuild_lines(english))
+            source_text = "\n".join(rebuild_bilingual_lines(masked.words))
             layout_safe = masked.safe_for_llm
             warnings.extend(masked.warnings)
         else:
             source_text = "\n\n".join(extracted.pages)
             warnings.append("Generic document layout: confirm the redacted preview before sharing with an LLM.")
-        source_text = normalise_digits(source_text)
+        source_text = normalise_text(source_text)
         redaction = redact(source_text)
         warnings.extend(needs_review(redaction.text))
         if template == "mohre_form" and needs_review(redaction.text):

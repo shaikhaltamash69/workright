@@ -43,6 +43,13 @@ def test_redacts_domestic_and_international_uae_phone_formats():
     assert "[PHONE_2]" in result.text
 
 
+def test_redacts_labeled_job_offer_reference():
+    result = redact("Based on Job Offer No B0000000AE dated 2022-01-23 || B0000000AE")
+    assert "Job Offer No [REFERENCE_1]" in result.text
+    assert "B0000000AE" not in result.text
+    assert result.text.count("[REFERENCE_1]") == 2
+
+
 def test_same_value_gets_same_placeholder_everywhere():
     result = redact("Email: same@example.test\nContact: same@example.test")
     assert result.text.count("[EMAIL_1]") == 2

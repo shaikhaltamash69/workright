@@ -8,15 +8,16 @@
 - Legal knowledge base with cited rules from the available official documents.
 - Deterministic gratuity, wage delay, and contract checks with synthetic tests.
 - Local PDF text reading, image/PDF OCR adapter, PII redaction, upload cleanup, and redacted-only smoke script.
-- Coordinate-aware MOHRE form detection, party-block masking, English-column extraction, and conservative LLM safety gate with synthetic PDF tests.
+- Coordinate-aware MOHRE form detection, independently aligned bilingual rows, party-block masking, NFKC text normalization, and conservative LLM safety gate with synthetic tests.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 142 passed, including layout-aware intake regressions and the installed PaddleOCR adapter check.
+- Synthetic test suite: pending final run for bilingual row alignment and labeled offer-reference redaction.
 
 ## Phase 2: Document Processing
 
 - [x] Local OCR pipeline adapter and PDF text layer reading.
 - [x] PII redaction for supported identifiers, contact details, dates, and labeled names.
-- [x] Coordinate-aware MOHRE party-block masking; generic and unanchored forms remain unsafe for LLM handoff.
+- [x] Coordinate-aware MOHRE party-block masking; both columns retained on aligned rows, with generic and unanchored forms unsafe for LLM handoff.
+- [x] NFKC normalization before redaction and guarded full-redacted-output smoke option under `eval/real/`.
 - [x] Upload cleanup after success or error; redacted-only smoke script.
 - [ ] Field extraction with Pydantic schemas.
 - [ ] Integration flow: image to OCR to redaction to extraction.
@@ -52,7 +53,7 @@
 - The available extracted sources do not state a job-offer comparison rule. Offer-to-contract differences are uncited interpretation warnings.
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 - PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
-- Both local MOHRE specimens are detected as forms and pass the current redaction safety gate; audit output did not expose long-number, phone, or email patterns. The extracted specimen text did not preserve the expected probation-duration phrase or two-year term as searchable English text, so verify these fields visually before relying on extraction.
+- Both local specimens were processed to full redacted outputs under ignored `eval/real/`. The part-time contract exposes probation, leave, weekly rest, salary, notice, and term values on paired bilingual rows. The full-time offer exposes probation, leave, weekly rest, salary, and notice; no contract-term row was present in its extracted text. Known identifier patterns, long digit sequences, and name-like lines did not remain in the reviewed output. Free-text or OCR-misread names remain a limitation and need human review.
 
 ## Sources
 

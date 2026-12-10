@@ -7,6 +7,7 @@ returned warnings and the redacted text before any later use.
 """
 import re
 from typing import Dict, List
+import unicodedata
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ from pydantic import BaseModel, Field
 _DIGIT_TRANSLATION = str.maketrans(
     "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"
 )
-_KINDS = ("EMIRATES_ID", "PASSPORT", "PHONE", "EMAIL", "IBAN", "CARD", "LABOUR_CARD", "DOB", "NAME")
+_KINDS = ("EMIRATES_ID", "PASSPORT", "PHONE", "EMAIL", "IBAN", "CARD", "LABOUR_CARD", "REFERENCE", "DOB", "NAME")
 # A pre-2009 full date is treated as possible date of birth, not as a legal threshold.
 _DOB_LIKELY_YEAR_MAX = 2008
 _ARABIC_PASSPORT_MOJIBAKE = "Ø±Ù‚Ù… Ø§Ù„Ø¬ÙˆØ§Ø²"
@@ -31,6 +32,11 @@ class RedactionResult(BaseModel):
 def normalise_digits(text: str) -> str:
     """Convert Arabic-Indic and Persian digits to ASCII digits."""
     return text.translate(_DIGIT_TRANSLATION)
+
+
+def normalise_text(text: str) -> str:
+    """Apply compatibility normalization before digit normalization/redaction."""
+    return normalise_digits(unicodedata.normalize("NFKC", text))
 
 
 def _luhn_valid(value: str) -> bool:
@@ -100,6 +106,11 @@ def _candidates(text: str):
 
     label_value = r"(?<!\w)(?:labou?r\s*card\s*(?:no\.?|number|#)?|labou?r\s*id|person\s*code|transaction\s*(?:no\.?|number|#)?|work\s*permit\s*(?:no\.?|number|#)?|رقم\s*(?:بطاقة\s*العمل|الشخص|المعاملة))(?!\w)"
     add(label_value + r"\s*[:#\-]?\s*([A-Z0-9][A-Z0-9 /-]{4,23})", "LABOUR_CARD", group=1, priority=70)
+    add(
+        r"(?<!\w)job\s+offer\s*(?:no\.?|number|#)\s*[:#\-]?\s*([A-Z0-9][A-Z0-9/-]{4,23})",
+        "REFERENCE", group=1, priority=75,
+    )
+    add(r"(?<!\w)[A-Z]\d{7,9}[A-Z]{2}(?!\w)", "REFERENCE", priority=74)
 
     add(r"(?<![\w])(?:\+|00)\s?\d{1,3}(?:[\s().-]*\d){7,12}(?!\d)", "PHONE", priority=65)
     add(r"(?<!\d)0?5\d(?:[\s.-]*\d){7}(?!\d)", "PHONE", priority=65)
@@ -127,7 +138,7 @@ def _candidates(text: str):
 
 def _canonical(kind: str, value: str) -> str:
     value = normalise_digits(value).strip()
-    if kind in {"EMIRATES_ID", "IBAN", "CARD", "PHONE", "PASSPORT", "LABOUR_CARD", "DOB"}:
+    if kind in {"EMIRATES_ID", "IBAN", "CARD", "PHONE", "PASSPORT", "LABOUR_CARD", "REFERENCE", "DOB"}:
         return re.sub(r"[\s-]", "", value).casefold()
     if kind == "EMAIL":
         return value.casefold()

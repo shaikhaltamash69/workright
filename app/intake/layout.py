@@ -32,7 +32,10 @@ def _line_groups(words: Sequence[Word]) -> List[List[Word]]:
     if not words:
         return []
     heights = [max(0.0, word.y1 - word.y0) for word in words if word.y1 > word.y0]
-    tolerance = max(1.0, (median(heights) if heights else 2.0) * 0.6)
+    # Bilingual columns can have slightly different text baselines. A full
+    # median word height aligns those rows while remaining below typical
+    # line leading in the MOHRE form.
+    tolerance = max(1.0, median(heights) if heights else 2.0)
     groups: List[List[Word]] = []
     for word in sorted(words, key=lambda item: (item.page, (item.y0 + item.y1) / 2, item.x0)):
         center = (word.y0 + word.y1) / 2
@@ -56,6 +59,117 @@ def _line_groups(words: Sequence[Word]) -> List[List[Word]]:
 def rebuild_lines(words: Sequence[Word]) -> List[str]:
     """Cluster by vertical position, then join each line from left to right."""
     return [" ".join(word.text for word in sorted(group, key=lambda item: item.x0)) for group in _line_groups(words)]
+
+
+def rebuild_bilingual_lines(words: Sequence[Word]) -> List[str]:
+    """Align column rows in reading order, preserving English LTR and Arabic RTL."""
+    page_widths = {}
+    for word in words:
+        if word.page_width:
+            page_widths[word.page] = word.page_width
+        else:
+            page_widths[word.page] = max(page_widths.get(word.page, 0.0), word.x1)
+
+    def center(group: Sequence[Word]) -> float:
+        return median((word.y0 + word.y1) / 2 for word in group)
+
+    def pair_rows(left_groups: Sequence[Sequence[Word]], right_groups: Sequence[Sequence[Word]]):
+        """Monotonically align independently clustered columns with gap costs."""
+        left_centers = [center(group) for group in left_groups]
+        right_centers = [center(group) for group in right_groups]
+        heights = [word.y1 - word.y0 for group in (*left_groups, *right_groups) for word in group if word.y1 > word.y0]
+        gap_cost = max(1.0, (median(heights) if heights else 2.0) * 0.55)
+        n, m = len(left_groups), len(right_groups)
+        costs = [[0.0] * (m + 1) for _ in range(n + 1)]
+        steps = [[""] * (m + 1) for _ in range(n + 1)]
+        for i in range(1, n + 1):
+            costs[i][0], steps[i][0] = i * gap_cost, "left"
+        for j in range(1, m + 1):
+            costs[0][j], steps[0][j] = j * gap_cost, "right"
+        for i in range(1, n + 1):
+            for j in range(1, m + 1):
+                choices = (
+                    (costs[i - 1][j - 1] + abs(left_centers[i - 1] - right_centers[j - 1]), "match"),
+                    (costs[i - 1][j] + gap_cost, "left"),
+                    (costs[i][j - 1] + gap_cost, "right"),
+                )
+                costs[i][j], steps[i][j] = min(choices, key=lambda choice: choice[0])
+        pairs = []
+        i, j = n, m
+        while i or j:
+            step = steps[i][j]
+            if step == "match":
+                pairs.append((i - 1, j - 1))
+                i -= 1
+                j -= 1
+            elif step == "left":
+                i -= 1
+            else:
+                j -= 1
+        return list(reversed(pairs))
+
+    def leading_clause_number(group: Sequence[Word], *, rtl: bool) -> Optional[str]:
+        ordered = sorted(group, key=lambda item: item.x0, reverse=rtl)
+        for word in ordered[:3]:
+            token = word.text.strip()
+            if re.fullmatch(r"[().]*\d{1,2}[().]*", token):
+                return re.sub(r"\D", "", token)
+        return None
+
+    pages = sorted({word.page for word in words})
+    output_rows = []
+    for page in pages:
+        page_words = [word for word in words if word.page == page]
+        midpoint = page_widths.get(page, max((word.x1 for word in page_words), default=0.0)) / 2
+        left_groups = _line_groups([word for word in page_words if word.x0 < midpoint])
+        right_groups = _line_groups([word for word in page_words if word.x0 >= midpoint])
+        pairs = []
+        used_left, used_right = set(), set()
+        # Numbered clauses provide a stronger row cue than slightly shifted
+        # baselines, particularly when the Arabic column wraps differently.
+        for left_index, left_group in enumerate(left_groups):
+            number = leading_clause_number(left_group, rtl=False)
+            if number is None:
+                continue
+            candidates = [
+                (abs(center(left_group) - center(right_group)), right_index)
+                for right_index, right_group in enumerate(right_groups)
+                if right_index not in used_right and leading_clause_number(right_group, rtl=True) == number
+            ]
+            if candidates:
+                _, right_index = min(candidates)
+                pairs.append((left_index, right_index))
+                used_left.add(left_index)
+                used_right.add(right_index)
+        remaining_left = [index for index in range(len(left_groups)) if index not in used_left]
+        remaining_right = [index for index in range(len(right_groups)) if index not in used_right]
+        pairs.extend(
+            (remaining_left[left_index], remaining_right[right_index])
+            for left_index, right_index in pair_rows(
+                [left_groups[index] for index in remaining_left],
+                [right_groups[index] for index in remaining_right],
+            )
+        )
+        pairs.sort()
+        left_to_right = {left_index: right_index for left_index, right_index in pairs}
+        paired_right = {right_index for _, right_index in pairs}
+        page_rows = []
+        for left_index, left_group in enumerate(left_groups):
+            left_text = " ".join(word.text for word in sorted(left_group, key=lambda item: item.x0))
+            right_index = left_to_right.get(left_index)
+            right_text = ""
+            row_center = center(left_group)
+            if right_index is not None:
+                right_group = right_groups[right_index]
+                right_text = " ".join(word.text for word in sorted(right_group, key=lambda item: item.x0, reverse=True))
+                row_center = (row_center + center(right_group)) / 2
+            page_rows.append((row_center, f"{left_text} || {right_text}" if left_text and right_text else left_text or right_text))
+        for right_index, right_group in enumerate(right_groups):
+            if right_index not in paired_right:
+                right_text = " ".join(word.text for word in sorted(right_group, key=lambda item: item.x0, reverse=True))
+                page_rows.append((center(right_group), right_text))
+        output_rows.extend(text for _, text in sorted(page_rows, key=lambda item: item[0]))
+    return output_rows
 
 
 def _all_text(words: Sequence[Word]) -> str:
