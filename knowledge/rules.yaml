@@ -521,6 +521,13 @@ working_hours:
     article: 17
     clause: 1
     status: "verified"
+
+  weekly_rest_min_days:
+    value: 1
+    source_file: "labour-law-33-2021.pdf"
+    article: 21
+    clause: null
+    status: "verified"
   
   # Overtime (Article 19)
   overtime:

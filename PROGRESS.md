@@ -1,71 +1,53 @@
 # WorkRight Development Progress Tracker
 
-**Started**: November 2026  
-**Status**: In active development
+**Status**: Active development
 
----
+## Completed
 
-## ✅ Completed
+- Project structure and environment setup.
+- Legal knowledge base with cited rules from the available official documents.
+- Deterministic gratuity, wage delay, and contract checks with synthetic tests.
+- YAML validation for duplicate keys and cited source articles.
+- Synthetic test suite: 95 tests pass.
 
-### Foundation & Rules Engine
-- [x] Project structure and environment setup
-- [x] Legal knowledge base (rules.yaml with verified citations)
-- [x] Gratuity calculation engine with comprehensive tests
-- [x] Wage delay detection engine with WPS timeline tests
-- [x] Contract consistency checks
-- [x] **61 tests passing** ✅
-- [x] Privacy and safety rules documented
-- [x] Agent steering configuration
+## Phase 2: Document Processing
 
-### Code Quality
-- [x] YAML structure validation (duplicate key detection)
-- [x] Source citation requirements enforced
-- [x] Hardcoded values eliminated from business logic
-- [x] Common utilities for rules loading
+- [ ] OCR pipeline (PaddleOCR or Tesseract).
+- [ ] Local PII redaction for passports, Emirates ID, labour cards, and phone numbers.
+- [ ] Field extraction with Pydantic schemas.
+- [ ] Integration flow: image to OCR to redaction to extraction.
 
----
+## Phase 3: Agent and Integration
 
-## 🎯 Next Steps
+- [ ] Agent loop with tool calling.
+- [ ] Complaint pack generator.
+- [ ] Terminal-based flow testing.
 
-### Phase 2: Document Processing
-- [ ] OCR pipeline (PaddleOCR or Tesseract)
-- [ ] PII redaction (passport, Emirates ID, phone numbers)
-- [ ] LLM-based field extraction with Pydantic schemas
-- [ ] Integration tests: image → OCR → redact → extract
+## Phase 4: User Interface
 
-### Phase 3: Agent & Integration
-- [ ] Agent loop with tool calling
-- [ ] Complaint pack generator (PDF output)
-- [ ] Terminal-based flow testing
+- [ ] Mobile-friendly web UI.
+- [ ] Camera upload from phone.
+- [ ] Multi-language support.
 
-### Phase 4: User Interface
-- [ ] Mobile-friendly web UI
-- [ ] Camera upload from phone
-- [ ] Multi-language support (English, Hindi, Urdu, Arabic)
+## Phase 5: Voice Interface
 
-### Phase 5: Voice Interface
-- [ ] Speech-to-text (Groq Whisper)
-- [ ] Text-to-speech (gTTS)
-- [ ] Voice interaction flow
+- [ ] Speech-to-text.
+- [ ] Text-to-speech.
+- [ ] Voice interaction flow.
 
-### Phase 6: Evaluation & Demo
-- [ ] Test set with 10+ anonymized contracts
-- [ ] Accuracy metrics and limitations documented
-- [ ] Demo video and pitch deck
+## Phase 6: Evaluation and Demo
 
----
+- [ ] Synthetic/anonymized evaluation set.
+- [ ] Accuracy metrics and limitations documented.
+- [ ] Demo video and pitch deck.
 
-## 📊 Current Metrics
+## Current verification limits
 
-- **Test Coverage**: 61 tests passing
-- **Rules Verified**: Gratuity (Art 51), Wage delay (Resolution 340), Deductions (Art 25), Disputes (Art 54)
-- **Source Files**: Labour Law 33/2021, Executive Regulations 1/2022, Resolution 340/2026
+- `contracts.notice_period.max_days` is sourced as 90 days from Article 43; the checker reports periods above this limit.
+- Deduction caps expressed as a time-based amount cannot be checked from percentage-only input.
+- The available extracted sources do not state a job-offer comparison rule. Offer-to-contract differences are uncited interpretation warnings.
+- Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 
----
+## Sources
 
-## 🚀 Current Status
-
-**Phase**: Phase 1 Complete (Foundation & Rules)  
-**Next Task**: Phase 2 (Document Processing)  
-**Blockers**: None  
-**On Track**: Yes ✅
+The legal checks use the three source documents listed in `AGENTS.md` and their extracted text under `knowledge/sources/text/`.

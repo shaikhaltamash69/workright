@@ -11,8 +11,8 @@ AI agent that helps UAE migrant workers understand contracts and claim dues. It 
 6. MVP scope: contract_check, final_settlement (gratuity), wage_delay_check, complaint_pack. Domestic workers, government employees, free zones, visas: detect and route.
 
 ## Current state (update when it changes)
-- DONE: knowledge/rules.yaml (sourced from 3 official PDFs), app/rules/gratuity.py, app/rules/wage_delay.py, app/rules/common.py. 74 tests pass.
-- NOT DONE: contract checker, OCR, redaction, field extraction, agent loop, complaint pack, API, UI, voice.
+- DONE: knowledge/rules.yaml (sourced from 3 official PDFs), app/rules/gratuity.py, app/rules/wage_delay.py, app/rules/common.py, app/rules/contract_check.py. 94 tests pass.
+- NOT DONE: OCR, redaction, field extraction, agent loop, complaint pack, API, UI, voice.
 
 ## Legal sources (only these)
 knowledge/sources/*.pdf and their text in knowledge/sources/text/*.txt:
