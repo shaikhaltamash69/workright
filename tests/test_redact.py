@@ -93,6 +93,34 @@ def test_name_value_stops_before_following_salary_field():
     assert "Salary: 3500" in result.text
 
 
+def test_mohre_detached_party_values_and_unlabelled_pii_are_redacted():
+    text = (
+        "2.Name\n"
+        "Nationality Date of Birth\n"
+        "Passport number Telephone number\n"
+        "Synthetic Name Example\n"
+        "Example Trading LLC\n"
+        "AB1234567 971551234567\n"
+        "Pakistan 1988-02-22\n"
+        "Salary 3500 Basic 1650 Article 51 Date 2026-06-01"
+    )
+    result = redact(text)
+    for private_value in ("AB1234567", "971551234567", "1988-02-22"):
+        assert private_value not in result.text
+    assert "3500" in result.text
+    assert "1650" in result.text
+    assert "Article 51" in result.text
+    assert "2026-06-01" in result.text
+    assert "Nationality Date of Birth" in result.text
+
+
+def test_name_label_does_not_consume_a_row_of_other_labels():
+    result = redact("2.Name\nNationality Date of Birth\nPassport number Telephone number")
+    assert "Nationality Date of Birth" in result.text
+    assert "Passport number Telephone number" in result.text
+    assert "[NAME_1]" not in result.text
+
+
 def test_result_repr_and_serialization_exclude_original_mapping_values():
     original = "worker@example.test"
     result = redact(f"Email: {original}")

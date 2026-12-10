@@ -8,13 +8,15 @@
 - Legal knowledge base with cited rules from the available official documents.
 - Deterministic gratuity, wage delay, and contract checks with synthetic tests.
 - Local PDF text reading, image/PDF OCR adapter, PII redaction, upload cleanup, and redacted-only smoke script.
+- Coordinate-aware MOHRE form detection, party-block masking, English-column extraction, and conservative LLM safety gate with synthetic PDF tests.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 132 passed, including the installed PaddleOCR adapter check.
+- Synthetic test suite: 142 passed, including layout-aware intake regressions and the installed PaddleOCR adapter check.
 
 ## Phase 2: Document Processing
 
 - [x] Local OCR pipeline adapter and PDF text layer reading.
 - [x] PII redaction for supported identifiers, contact details, dates, and labeled names.
+- [x] Coordinate-aware MOHRE party-block masking; generic and unanchored forms remain unsafe for LLM handoff.
 - [x] Upload cleanup after success or error; redacted-only smoke script.
 - [ ] Field extraction with Pydantic schemas.
 - [ ] Integration flow: image to OCR to redaction to extraction.
@@ -50,7 +52,7 @@
 - The available extracted sources do not state a job-offer comparison rule. Offer-to-contract differences are uncited interpretation warnings.
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 - PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
-- The suggested `eval/templates/part_time_contract.pdf` file is absent, so the smoke script was checked with a synthetic text-layer PDF instead.
+- Both local MOHRE specimens are detected as forms and pass the current redaction safety gate; audit output did not expose long-number, phone, or email patterns. The extracted specimen text did not preserve the expected probation-duration phrase or two-year term as searchable English text, so verify these fields visually before relying on extraction.
 
 ## Sources
 

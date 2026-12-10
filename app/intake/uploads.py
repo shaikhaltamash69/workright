@@ -1,12 +1,13 @@
 """Upload intake orchestration; retain only redacted text in the returned result."""
 import os
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
 from app.intake.ocr import OcrEngine, extract_document
 from app.intake.redact import needs_review, normalise_digits, redact
+from app.intake.layout import detect_template, derive_flags, english_column, mask_party_block, read_words, rebuild_lines
 
 
 class IntakeResult(BaseModel):
@@ -15,6 +16,9 @@ class IntakeResult(BaseModel):
     source: Literal["text_layer", "ocr", "mixed"]
     mean_confidence: Optional[float] = None
     warnings: List[str] = Field(default_factory=list)
+    layout: Literal["mohre_form", "generic"] = "generic"
+    safe_for_llm: bool = False
+    derived_flags: Dict[str, Any] = Field(default_factory=dict)
 
 
 def _auto_delete_enabled() -> bool:
@@ -56,16 +60,34 @@ def process_upload(path: Union[str, Path], *, engine: Optional[OcrEngine] = None
     delete_after = _auto_delete_enabled()
     try:
         extracted = extract_document(path, engine=engine)
-        source_text = normalise_digits("\n\n".join(extracted.pages))
-        redaction = redact(source_text)
+        words = read_words(path, ocr_lines=extracted.ocr_lines, page_sizes=extracted.page_sizes, engine=engine)
+        template = detect_template(words)
+        flags = derive_flags(words) if template else {}
         warnings = list(extracted.warnings)
+        layout_safe = False
+        if template == "mohre_form":
+            masked = mask_party_block(words)
+            english, _arabic_side = english_column(masked.words)
+            source_text = "\n".join(rebuild_lines(english))
+            layout_safe = masked.safe_for_llm
+            warnings.extend(masked.warnings)
+        else:
+            source_text = "\n\n".join(extracted.pages)
+            warnings.append("Generic document layout: confirm the redacted preview before sharing with an LLM.")
+        source_text = normalise_digits(source_text)
+        redaction = redact(source_text)
         warnings.extend(needs_review(redaction.text))
+        if template == "mohre_form" and needs_review(redaction.text):
+            layout_safe = False
         return IntakeResult(
             redacted_text=redaction.text,
             redaction_counts=redaction.counts,
             source=extracted.source,
             mean_confidence=extracted.mean_confidence,
             warnings=warnings,
+            layout="mohre_form" if template else "generic",
+            safe_for_llm=layout_safe,
+            derived_flags=flags,
         )
     finally:
         if delete_after:

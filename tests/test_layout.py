@@ -1,0 +1,171 @@
+import socket
+
+import pytest
+from reportlab.pdfgen import canvas
+
+from app.intake.layout import Word, detect_template, derive_flags, english_column, mask_party_block, rebuild_lines
+from app.intake.uploads import process_upload
+
+
+@pytest.fixture(autouse=True)
+def forbid_network(monkeypatch):
+    def blocked_socket(*args, **kwargs):
+        raise AssertionError("network access is forbidden in layout tests")
+
+    monkeypatch.setattr(socket, "socket", blocked_socket)
+
+
+def _make_form(path, *, include_top_anchor=True, include_bottom_anchor=True, template=True):
+    page_width, page_height = 600, 800
+    pdf = canvas.Canvas(str(path), pagesize=(page_width, page_height))
+    pdf.setFont("Helvetica", 11)
+    if template:
+        pdf.drawString(40, 760, "MINISTRY OF HUMAN RESOURCES")
+        pdf.drawString(40, 740, "JOB OFFER WORK STYLE Part-time")
+        pdf.drawString(40, 720, "TRANSACTION 87654321 PERMIT 99887766 PERMIT TYPE")
+        pdf.drawString(40, 700, "Working days and hours")
+    if include_top_anchor:
+        pdf.drawString(40, 675, "It is on")
+    pdf.drawString(40, 650, "2.Name")
+    pdf.drawString(40, 630, "Nationality Date of Birth Qualification")
+    pdf.drawString(40, 610, "Passport number Telephone number")
+    pdf.drawString(40, 590, "Synthetic Name Example")
+    pdf.drawString(40, 570, "Example Trading LLC")
+    pdf.drawString(40, 550, "AB1234567 971551234567")
+    pdf.drawString(40, 530, "Pakistan 1988-02-22")
+    pdf.drawString(40, 510, "Bachelor of Arts")
+    pdf.drawString(360, 590, "ARABIC_PRIVATE_NAME")
+    if include_bottom_anchor:
+        pdf.drawString(40, 480, "Article (1)")
+    pdf.drawString(40, 450, "Probation period of")
+    pdf.drawString(230, 450, "6 months")
+    pdf.drawString(40, 420, "Monthly salary 3500 Basic 1650 Housing 825")
+    pdf.drawString(360, 390, "ARABIC_COLUMN_KEEP")
+    pdf.save()
+
+
+def test_layout_pipeline_masks_party_block_and_keeps_english_contract_terms(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTO_DELETE_UPLOADS", "true")
+    upload = tmp_path / "synthetic_mohre_offer.pdf"
+    _make_form(upload)
+
+    result = process_upload(upload)
+
+    assert result.layout == "mohre_form"
+    assert result.safe_for_llm is True
+    assert result.derived_flags == {
+        "work_pattern": "part-time",
+        "doc_type": "offer",
+        "nationality_present": True,
+        "date_of_birth_present": True,
+        "passport_present": True,
+        "qualification_present": True,
+    }
+    for private_value in (
+        "Synthetic Name Example", "Example Trading LLC", "AB1234567",
+        "971551234567", "1988-02-22", "Bachelor of Arts", "87654321", "99887766",
+        "ARABIC_PRIVATE_NAME", "ARABIC_COLUMN_KEEP",
+    ):
+        assert private_value not in result.redacted_text
+    for retained in ("Article (1)", "Probation period of 6 months", "3500", "1650", "825"):
+        assert retained in result.redacted_text
+    assert not upload.exists()
+    assert "Synthetic Name Example" not in repr(result)
+    assert "Synthetic Name Example" not in result.model_dump_json()
+
+
+def test_missing_article_anchor_is_unsafe_and_warns(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTO_DELETE_UPLOADS", "false")
+    upload = tmp_path / "missing_article.pdf"
+    _make_form(upload, include_bottom_anchor=False)
+    result = process_upload(upload)
+    assert result.layout == "mohre_form"
+    assert result.safe_for_llm is False
+    assert any("Article (1)" in warning for warning in result.warnings)
+
+
+def test_missing_top_anchor_is_unsafe_and_warns(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTO_DELETE_UPLOADS", "false")
+    upload = tmp_path / "missing_top.pdf"
+    _make_form(upload, include_top_anchor=False)
+    result = process_upload(upload)
+    assert result.safe_for_llm is False
+    assert any("It is on" in warning for warning in result.warnings)
+
+
+def test_generic_document_is_never_marked_safe(tmp_path, monkeypatch):
+    monkeypatch.setenv("AUTO_DELETE_UPLOADS", "false")
+    upload = tmp_path / "generic.pdf"
+    _make_form(upload, template=False, include_top_anchor=False, include_bottom_anchor=False)
+    result = process_upload(upload)
+    assert result.layout == "generic"
+    assert result.safe_for_llm is False
+    assert result.warnings
+
+
+def test_template_detection_and_derived_flags_do_not_retain_party_values():
+    words = [
+        Word("MINISTRY", 10, 0, 60, 10, 1, 600),
+        Word("OF", 62, 0, 80, 10, 1, 600),
+        Word("HUMAN", 82, 0, 130, 10, 1, 600),
+        Word("RESOURCES", 132, 0, 220, 10, 1, 600),
+        Word("WORK", 10, 20, 45, 30, 1, 600),
+        Word("STYLE", 47, 20, 80, 30, 1, 600),
+        Word("Part-time", 100, 20, 150, 30, 1, 600),
+        Word("Article", 10, 40, 45, 50, 1, 600),
+        Word("(1)", 47, 40, 60, 50, 1, 600),
+        Word("JOB", 10, 60, 35, 70, 1, 600),
+        Word("OFFER", 37, 60, 75, 70, 1, 600),
+        Word("It", 10, 80, 18, 90, 1, 600),
+        Word("is", 20, 80, 30, 90, 1, 600),
+        Word("on", 32, 80, 45, 90, 1, 600),
+        Word("Passport", 10, 100, 55, 110, 1, 600),
+        Word("AB1234567", 10, 120, 70, 130, 1, 600),
+        Word("Article", 10, 140, 45, 150, 1, 600),
+        Word("(1)", 47, 140, 60, 150, 1, 600),
+    ]
+    assert detect_template(words) == "mohre_form"
+    flags = derive_flags(words)
+    assert flags == {
+        "work_pattern": "part-time",
+        "doc_type": "offer",
+        "nationality_present": False,
+        "date_of_birth_present": False,
+        "passport_present": True,
+        "qualification_present": False,
+    }
+    assert "AB1234567" not in repr(flags)
+    assert "AB1234567" not in str(flags)
+
+
+def test_template_detection_accepts_official_form_title_when_masthead_is_missing():
+    words = [
+        Word("EMPLOYMENT", 10, 0, 80, 10, 1, 600),
+        Word("CONTRACT", 82, 0, 140, 10, 1, 600),
+        Word("WORK", 10, 20, 45, 30, 1, 600),
+        Word("STYLE", 47, 20, 80, 30, 1, 600),
+        Word("PERMIT", 10, 40, 50, 50, 1, 600),
+        Word("TYPE", 52, 40, 80, 50, 1, 600),
+    ]
+    assert detect_template(words) == "mohre_form"
+
+
+def test_mask_party_block_fails_closed_when_anchor_is_missing():
+    words = [Word("Synthetic", 10, 10, 60, 20, 1, 600), Word("Article", 10, 30, 50, 40, 1, 600), Word("(1)", 52, 30, 65, 40, 1, 600)]
+    result = mask_party_block(words)
+    assert result.safe_for_llm is False
+    assert result.words == words
+    assert result.warnings
+
+
+def test_english_column_splits_by_page_midpoint_and_rebuilds_lines():
+    words = [
+        Word("Probation", 40, 10, 90, 20, 1, 600),
+        Word("6", 120, 10, 126, 20, 1, 600),
+        Word("months", 128, 10, 165, 20, 1, 600),
+        Word("اسم", 360, 10, 390, 20, 1, 600),
+    ]
+    english, arabic = english_column(words)
+    assert [word.text for word in english] == ["Probation", "6", "months"]
+    assert [word.text for word in arabic] == ["اسم"]
+    assert rebuild_lines(english) == ["Probation 6 months"]

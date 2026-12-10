@@ -32,6 +32,9 @@ class ExtractedDocument(BaseModel):
     source: Literal["text_layer", "ocr", "mixed"]
     mean_confidence: Optional[float] = None
     warnings: List[str] = Field(default_factory=list)
+    # Private geometry feeds local layout masking; it is excluded from serialization and repr.
+    ocr_lines: List[List[Any]] = Field(default_factory=list, exclude=True, repr=False)
+    page_sizes: List[Optional[Tuple[int, int]]] = Field(default_factory=list, exclude=True, repr=False)
 
 
 class PaddleOcrEngine:
@@ -223,6 +226,8 @@ class TextLayerReader:
         used_ocr = False
         warnings = []
         active_engine = engine
+        ocr_lines_by_page = []
+        page_sizes = []
 
         try:
             for page_index, pdf_page in enumerate(reader.pages):
@@ -230,6 +235,8 @@ class TextLayerReader:
                 if len("".join(text.split())) >= self.min_text_chars:
                     pages.append(text)
                     used_text = True
+                    ocr_lines_by_page.append([])
+                    page_sizes.append(None)
                     continue
 
                 used_ocr = True
@@ -246,6 +253,8 @@ class TextLayerReader:
                 lines = [replace(line, page=page_index + 1) for line in lines]
                 pages.append(_lines_text(lines))
                 confidences.extend(line.confidence for line in lines)
+                ocr_lines_by_page.append(lines)
+                page_sizes.append((int(image.shape[1]), int(image.shape[0])))
         finally:
             if pdfium_document is not None:
                 pdfium_document.close()
@@ -255,16 +264,21 @@ class TextLayerReader:
             source = "ocr"
         else:
             source = "text_layer"
-        return _document_result(pages, source, confidences, warnings)
+        return _document_result(pages, source, confidences, warnings, ocr_lines_by_page, page_sizes)
 
 
-def _document_result(pages: List[str], source: str, confidences: List[float], warnings: List[str]) -> ExtractedDocument:
+def _document_result(pages: List[str], source: str, confidences: List[float], warnings: List[str],
+                     ocr_lines: Optional[List[List[OcrLine]]] = None,
+                     page_sizes: Optional[List[Optional[Tuple[int, int]]]] = None) -> ExtractedDocument:
     average = mean(confidences) if confidences else None
     if average is not None and average < _LOW_OCR_CONFIDENCE_THRESHOLD:
         warnings.append("numbers may be misread; confirm with the worker")
     if not any(page.strip() for page in pages):
         warnings.append("No readable text was found in the document.")
-    return ExtractedDocument(pages=pages, source=source, mean_confidence=average, warnings=warnings)
+    return ExtractedDocument(
+        pages=pages, source=source, mean_confidence=average, warnings=warnings,
+        ocr_lines=ocr_lines or [], page_sizes=page_sizes or [],
+    )
 
 
 def extract_document(path: Union[str, Path], engine: Optional[OcrEngine] = None) -> ExtractedDocument:
@@ -274,4 +288,11 @@ def extract_document(path: Union[str, Path], engine: Optional[OcrEngine] = None)
         return TextLayerReader().read(source_path, engine=engine)
     active_engine = _get_engine(engine)
     lines = active_engine.read(source_path, DEFAULT_LANGUAGES)
-    return _document_result([_lines_text(lines)], "ocr", [line.confidence for line in lines], [])
+    size = None
+    try:
+        from PIL import Image
+        with Image.open(source_path) as image:
+            size = image.size
+    except (OSError, ValueError):
+        pass
+    return _document_result([_lines_text(lines)], "ocr", [line.confidence for line in lines], [], [lines], [size])

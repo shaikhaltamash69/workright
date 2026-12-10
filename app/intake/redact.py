@@ -15,6 +15,8 @@ _DIGIT_TRANSLATION = str.maketrans(
     "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"
 )
 _KINDS = ("EMIRATES_ID", "PASSPORT", "PHONE", "EMAIL", "IBAN", "CARD", "LABOUR_CARD", "DOB", "NAME")
+# A pre-2009 full date is treated as possible date of birth, not as a legal threshold.
+_DOB_LIKELY_YEAR_MAX = 2008
 _ARABIC_PASSPORT_MOJIBAKE = "Ø±Ù‚Ù… Ø§Ù„Ø¬ÙˆØ§Ø²"
 _ARABIC_DOB_MOJIBAKE = "ØªØ§Ø±ÙŠØ® Ø§Ù„Ù…ÙŠÙ„Ø§Ø¯"
 _ARABIC_NAME_MOJIBAKE = "Ø§Ù„Ø§Ø³Ù…"
@@ -46,6 +48,22 @@ def _luhn_valid(value: str) -> bool:
     return total % 10 == 0
 
 
+def _likely_dob(value: str) -> bool:
+    years = [int(part) for part in re.findall(r"\d{4}", value)]
+    return bool(years and min(years) <= _DOB_LIKELY_YEAR_MAX)
+
+
+_KNOWN_LABEL_WORDS = (
+    "nationality", "passport", "date of birth", "telephone", "phone", "emirate",
+    "e-mail", "email", "title", "academic", "qualification", "occupation", "address",
+)
+
+
+def _looks_like_label_row(value: str) -> bool:
+    normalized = value.casefold()
+    return sum(normalized.count(label) for label in _KNOWN_LABEL_WORDS) >= 2
+
+
 def _candidates(text: str):
     found = []
 
@@ -66,6 +84,7 @@ def _candidates(text: str):
         + r")(?!\w)\s*[:#\-]?\s*([A-Z]{1,2}[ -]?\d{6,9})"
     )
     add(passport_label, "PASSPORT", group=1, priority=85)
+    add(r"(?<!\w)[A-Z]{1,2}\d{7,9}[A-Z]?(?!\w)", "PASSPORT", priority=60)
 
     dob_label = (
         r"(?<!\w)(?:date\s+of\s+birth|dob|تاريخ\s*الميلاد|"
@@ -73,6 +92,8 @@ def _candidates(text: str):
         + r")(?!\w)\s*[:#\-]?\s*(\d{1,4}[./-]\d{1,2}[./-]\d{1,4})"
     )
     add(dob_label, "DOB", group=1, priority=80)
+    date_pattern = r"(?<!\d)(?:\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{4})(?!\d)"
+    add(date_pattern, "DOB", priority=55, validator=_likely_dob)
 
     card_pattern = r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"
     add(card_pattern, "CARD", priority=75, validator=lambda value: _luhn_valid(value))
@@ -82,6 +103,7 @@ def _candidates(text: str):
 
     add(r"(?<![\w])(?:\+|00)\s?\d{1,3}(?:[\s().-]*\d){7,12}(?!\d)", "PHONE", priority=65)
     add(r"(?<!\d)0?5\d(?:[\s.-]*\d){7}(?!\d)", "PHONE", priority=65)
+    add(r"(?<!\d)971(?:[\s.-]*\d){9}(?!\d)", "PHONE", priority=65)
 
     name_label = (
         r"(?<!\w)(?:full\s+name|employee|name|الاسم|اسم\s*الموظف|"
@@ -97,7 +119,7 @@ def _candidates(text: str):
             end -= 1
         while start < end and text[start].isspace():
             start += 1
-        if start < end:
+        if start < end and not _looks_like_label_row(value):
             found.append((start, end, "NAME", value, 40))
 
     return found
@@ -105,7 +127,7 @@ def _candidates(text: str):
 
 def _canonical(kind: str, value: str) -> str:
     value = normalise_digits(value).strip()
-    if kind in {"EMIRATES_ID", "IBAN", "CARD", "PHONE", "PASSPORT", "LABOUR_CARD"}:
+    if kind in {"EMIRATES_ID", "IBAN", "CARD", "PHONE", "PASSPORT", "LABOUR_CARD", "DOB"}:
         return re.sub(r"[\s-]", "", value).casefold()
     if kind == "EMAIL":
         return value.casefold()
