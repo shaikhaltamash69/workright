@@ -53,7 +53,7 @@
 - The available extracted sources do not state a job-offer comparison rule. Offer-to-contract differences are uncited interpretation warnings.
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 - PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
-- Both local specimens were processed to full redacted outputs under ignored `eval/real/`. The part-time contract exposes probation, leave, weekly rest, salary, notice, and term values on paired bilingual rows. The full-time offer exposes probation, leave, weekly rest, salary, and notice; no contract-term row was present in its extracted text. Known identifier patterns, long digit sequences, and name-like lines did not remain in the reviewed output. Free-text or OCR-misread names remain a limitation and need human review.
+- Both local specimens were processed to full redacted outputs under ignored `eval/real/`. The part-time contract exposes probation, leave, weekly rest, salary, notice, and term values on paired bilingual rows. The full-time offer also shows the two-year term in its Arabic clause 1 row, alongside probation, leave, weekly rest, salary, and notice. Known identifier patterns, long digit sequences, and name-like lines did not remain in the reviewed output. Free-text or OCR-misread names remain a limitation and need human review.
 
 ## Sources
 
