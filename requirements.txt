@@ -13,11 +13,12 @@ pydantic-settings>=2.1.0
 # YAML parsing
 PyYAML>=6.0.1
 
-# OCR
-paddleocr>=2.7.0  # or tesseract as alternative
-paddlepaddle>=2.5.0
+# PDF text extraction and PDF-to-image rendering
+pypdf>=4.0.0
+pypdfium2>=4.0.0
 
 # Image processing
+numpy>=1.24.0
 Pillow>=10.1.0
 opencv-python>=4.8.0
 

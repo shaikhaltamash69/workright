@@ -7,13 +7,15 @@
 - Project structure and environment setup.
 - Legal knowledge base with cited rules from the available official documents.
 - Deterministic gratuity, wage delay, and contract checks with synthetic tests.
+- Local PDF text reading, image/PDF OCR adapter, PII redaction, upload cleanup, and redacted-only smoke script.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 95 tests pass.
+- Synthetic test suite: 132 passed, including the installed PaddleOCR adapter check.
 
 ## Phase 2: Document Processing
 
-- [ ] OCR pipeline (PaddleOCR or Tesseract).
-- [ ] Local PII redaction for passports, Emirates ID, labour cards, and phone numbers.
+- [x] Local OCR pipeline adapter and PDF text layer reading.
+- [x] PII redaction for supported identifiers, contact details, dates, and labeled names.
+- [x] Upload cleanup after success or error; redacted-only smoke script.
 - [ ] Field extraction with Pydantic schemas.
 - [ ] Integration flow: image to OCR to redaction to extraction.
 
@@ -47,6 +49,8 @@
 - Deduction caps expressed as a time-based amount cannot be checked from percentage-only input.
 - The available extracted sources do not state a job-offer comparison rule. Offer-to-contract differences are uncited interpretation warnings.
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
+- PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
+- The suggested `eval/templates/part_time_contract.pdf` file is absent, so the smoke script was checked with a synthetic text-layer PDF instead.
 
 ## Sources
 

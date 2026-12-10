@@ -77,6 +77,25 @@ pytest
 python -m app.main
 ```
 
+## Local setup: OCR on Windows
+
+PDF text and OCR image processing run locally. Install the PDF readers and NumPy from `requirements.txt`; Paddle packages are installed separately because the correct PaddlePaddle build depends on the local NVIDIA driver.
+
+This machine reports Python 3.12 and CUDA 13.2 in `nvidia-smi`. The current PaddlePaddle Windows installation guide lists GPU wheels through CUDA 12.9 and supports Python 3.12; it does not list a CUDA 13.2 wheel. Use the CUDA 12.9 wheel index with the installed NVIDIA driver, then install PaddleOCR:
+
+```powershell
+python -m pip install paddlepaddle-gpu==3.2.2 -i https://www.paddlepaddle.org.cn/packages/stable/cu129/
+python -m pip install paddleocr
+```
+
+Verify GPU availability with:
+
+```powershell
+python -c "import paddle; print(paddle.__version__, paddle.is_compiled_with_cuda(), paddle.device.cuda.device_count())"
+```
+
+PaddleOCR's model weights may need to be downloaded once during local setup. OCR inference itself uses local models; document text and images are not sent to an OCR service.
+
 ## Repository Structure
 
 ```
