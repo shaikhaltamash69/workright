@@ -8,6 +8,7 @@ from reportlab.pdfgen import canvas
 
 import app.main as main
 from app.agent.extraction import ContractDocumentExtraction
+from app.agent.confirmation import normalize_confirmation_payload
 from app.intake.uploads import IntakeResult
 
 
@@ -67,6 +68,8 @@ def test_mohre_pdf_happy_path_redacts_extracts_confirms_and_checks(tmp_path):
         assert intake.status_code == 200
         intake_data = intake.json()
         assert intake_data["safe_for_llm"] is True
+        assert intake_data["identity_block_removed"] is True
+        assert intake_data["words_removed_count"] > 0
         assert "Synthetic Worker" not in intake_data["redacted_preview"]
         assert "AB1234567" not in intake_data["redacted_preview"]
         extracted = client.post("/api/extract", json={"session_id": intake_data["session_id"]})
@@ -88,8 +91,64 @@ def test_mohre_pdf_happy_path_redacts_extracts_confirms_and_checks(tmp_path):
         assert fake.requests
 
 
-def test_sample_route_and_sample_extraction_work_without_uploaded_file():
+def test_browser_string_payload_normalizes_and_confirms_through_api():
+    raw_values = {name: "" for name in (
+        "total_monthly_wage", "basic_wage", "housing_allowance", "transport_allowance",
+        "other_allowances", "probation_months", "notice_period_days", "notice_days_employer",
+        "notice_days_worker", "annual_leave_days", "weekly_rest_days", "term_months",
+        "working_hours_per_day", "working_hours_per_week",
+    )}
+    raw_values.update({
+        "total_monthly_wage": "4000", "basic_wage": "2500", "housing_allowance": "1000",
+        "transport_allowance": "250", "other_allowances": "", "probation_months": "3",
+        "annual_leave_days": "30", "weekly_rest_days": "1", "notice_period_days": "30",
+        "notice_days_employer": "30", "notice_days_worker": "30", "term_months": "24",
+    })
+    normalized = normalize_confirmation_payload(raw_values)
+    assert normalized["other_allowances"] is None
+    assert normalized["total_monthly_wage"] == 4000.0
+    assert normalized["transport_allowance"] == 250.0
+
     app = main.create_app(llm_client=FakeGroq())
+    with TestClient(app) as client:
+        extracted = client.post("/api/extract", json={"sample": True})
+        assert extracted.status_code == 200
+        answers = {"paid_recruitment_fee": "unknown", "employer_holds_documents": "unknown", "received_copy": "unknown"}
+        response = client.post("/api/confirm", json={
+            "session_id": extracted.json()["session_id"],
+            "values": raw_values,
+            "answers": answers,
+        })
+        assert response.status_code == 200, response.text
+
+
+def test_invalid_confirmation_response_never_echoes_submitted_value():
+    app = main.create_app(llm_client=FakeGroq())
+    secret_value = "PRIVATE_INVALID_SENTINEL_783"
+    with TestClient(app) as client:
+        extracted = client.post("/api/extract", json={"sample": True})
+        response = client.post("/api/confirm", json={
+            "session_id": extracted.json()["session_id"],
+            "values": {"total_monthly_wage": secret_value},
+            "answers": {"paid_recruitment_fee": "yes", "employer_holds_documents": "yes", "received_copy": "yes"},
+        })
+        assert response.status_code == 422
+        body = response.json()
+        assert isinstance(body, list) and body
+        assert all(set(item) == {"field", "problem"} for item in body)
+        assert secret_value not in response.text
+
+
+def test_sample_route_and_sample_extraction_work_without_uploaded_file():
+    sample_values = {name: None for name in ContractDocumentExtraction.model_fields}
+    sample_values.update({
+        "total_monthly_wage": 4000, "basic_wage": 2500, "housing_allowance": 1000,
+        "transport_allowance_amount": 250, "other_allowances": 0,
+        "probation_months": 3, "annual_leave_days": 30, "weekly_rest_days": 1,
+        "notice_period_days": 30, "notice_days_employer": 30, "notice_days_worker": 30,
+        "term_months": 24,
+    })
+    app = main.create_app(llm_client=FakeGroq(sample_values))
     with TestClient(app) as client:
         health = client.get("/api/health")
         assert health.json() == {"status": "ok"}
@@ -104,6 +163,23 @@ def test_sample_route_and_sample_extraction_work_without_uploaded_file():
         assert extracted.status_code == 200
         assert extracted.json()["session_id"]
         assert len(extracted.json()["fields_to_confirm"]) == 14
+        preview = extracted.json()
+        values = {item["field"]: item["extracted_value"] for item in preview["fields_to_confirm"]}
+        checked = client.post("/api/confirm", json={
+            "session_id": preview["session_id"],
+            "values": values,
+            "answers": {
+                "paid_recruitment_fee": "yes",
+                "employer_holds_documents": "unknown",
+                "received_copy": "unknown",
+            },
+        })
+        assert checked.status_code == 200, checked.text
+        findings = {item["id"]: item for item in checked.json()["findings"]}
+        assert findings["recruitment_fee"]["severity"] == "issue"
+        assert "Article 6(4)" in findings["recruitment_fee"]["citation"]
+        assert findings["salary_sum"]["severity"] == "warning"
+        assert findings["could_not_verify_details"]["severity"] == "info"
 
 
 def test_unsafe_generic_document_requires_preview_confirmation(tmp_path):

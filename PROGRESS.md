@@ -12,7 +12,7 @@
 - Article 4 extraction keeps only text attached to numbered items 1-4, filters printed boilerplate, and shows an empty-state message. Vertically overlapping English lines are reconstructed separately.
 - FastAPI pipeline and browser demo: local upload/redaction, redacted-only TTL sessions, safe extraction and confirmation, deterministic contract/gratuity/wage-delay endpoints, and a synthetic sample path.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 183 passed, including API happy/sample/unsafe flows, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, worker-answer handling, and Article 4 filtering.
+- Synthetic test suite: 185 passed, including API confirmation with browser-style string values, content-free 422 responses, sample findings, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, and Article 4 filtering.
 
 ## Phase 2: Document Processing
 
@@ -37,7 +37,7 @@
 
 - [x] Mobile-friendly browser UI for upload, redacted preview, confirmation, findings, gratuity, and wage delay.
 - [x] Camera-capable image upload input.
-- [x] English/Hindi/Urdu labels, headings, and disclaimer switch.
+- [x] English/Hindi/Urdu labels, headings, privacy text, and disclaimer switch.
 
 ## Phase 5: Voice Interface
 
@@ -59,7 +59,7 @@
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 - PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
 - Both local specimens were processed to full redacted outputs under ignored `eval/real/`. The part-time contract exposes probation, leave, weekly rest, salary, notice, and term values on paired bilingual rows. The full-time offer also shows the two-year term in its Arabic clause 1 row, alongside probation, leave, weekly rest, salary, and notice. Known identifier patterns, long digit sequences, and name-like lines did not remain in the reviewed output. Free-text or OCR-misread names remain a limitation and need human review.
-- The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client, and one live extraction of the redacted part-time specimen was completed after the transport schema fix. A worker confirmation UI has not been built.
+- The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client, and one live extraction of the redacted part-time specimen was completed after the transport schema fix. The browser confirmation UI now requires explicit answers, accepts blank and numeric string fields safely, and reports validation errors without echoing submitted values.
 - After splitting transport into nullable amount/provided-by-employer fields, a live Groq request returned probation 6, annual leave 30, weekly rest 2, notice 30, term 24 months, total/basic/housing 3500/1650/825, and employer-provided transport. Other allowances and working hours were null. The MOHRE Emirate-as-address flag is an interpretation for presence only; the form has no separate employer-address field.
 - The API/browser demo uses in-memory sessions; they expire after 30 minutes and are lost when the process restarts. Groq extraction requires `GROQ_API_KEY`. The camera capture and responsive layout still need testing on an actual phone.
 

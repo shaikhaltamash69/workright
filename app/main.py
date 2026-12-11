@@ -10,14 +10,20 @@ from typing import Any, Optional, Set
 from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
+from app.agent.confirmation import normalize_confirmation_payload, safe_validation_problems
 from app.agent.extraction import (
+    ConfirmationRequiredError,
+    ConfirmationValues,
     ContractExtractionPreview,
     ExtractionError,
     UnsafeDocumentError,
+    WorkerAnswers,
 )
 from app.intake.uploads import IntakeResult
 from app.pipeline import confirm_and_check, extract_document_fields, intake_document
@@ -96,6 +102,8 @@ def _sample_intake() -> IntakeResult:
         safe_for_llm=True,
         derived_flags={"doc_type": "contract", "work_pattern": "full-time"},
         warnings=[],
+            identity_block_removed=False,
+            words_removed_count=0,
     )
 
 
@@ -110,6 +118,12 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
     app = FastAPI(title="WorkRight", docs_url=None, redoc_url=None)
     app.state.sessions = {}
     app.state.llm_client = llm_client
+
+    @app.exception_handler(RequestValidationError)
+    async def safe_request_validation(request, exc):
+        if request.url.path == "/api/confirm":
+            return JSONResponse(status_code=422, content=safe_validation_problems(exc.errors()))
+        return await request_validation_exception_handler(request, exc)
 
     @app.middleware("http")
     async def reject_oversize_intake(request, call_next):
@@ -140,10 +154,13 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
     def sample():
         intake = _sample_intake()
         return {
+            "sample": True,
             "layout": intake.layout,
             "safe_for_llm": intake.safe_for_llm,
             "redacted_preview": intake.redacted_text,
             "redaction_counts": intake.redaction_counts,
+            "identity_block_removed": intake.identity_block_removed,
+            "words_removed_count": intake.words_removed_count,
             "warnings": intake.warnings,
         }
 
@@ -175,6 +192,8 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
                 "safe_for_llm": result.safe_for_llm,
                 "warnings": result.warnings,
                 "redaction_counts": result.redaction_counts,
+                "identity_block_removed": result.identity_block_removed,
+                "words_removed_count": result.words_removed_count,
                 "redacted_preview": result.redacted_text,
             }
         finally:
@@ -224,9 +243,21 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
         if record.preview is None:
             raise HTTPException(status_code=409, detail="Extract fields and review the confirmation form first.")
         try:
-            _, result = confirm_and_check(record.preview, request.values, request.answers)
+            normalized_values = normalize_confirmation_payload(request.values)
+            values = ConfirmationValues.model_validate(normalized_values)
+            answers = WorkerAnswers.model_validate(request.answers)
+        except ValidationError as exc:
+            return JSONResponse(status_code=422, content=safe_validation_problems(exc.errors()))
+        try:
+            _, result = confirm_and_check(record.preview, values.model_dump(), answers.model_dump())
+        except ConfirmationRequiredError:
+            return JSONResponse(status_code=422, content=[{
+                "field": "confirmation", "problem": "Confirm every displayed value and answer all worker questions.",
+            }])
         except Exception:
-            raise HTTPException(status_code=422, detail="Confirm every displayed value and answer all worker questions.") from None
+            return JSONResponse(status_code=422, content=[{
+                "field": "request", "problem": "The confirmation could not be processed. Check the form and try again.",
+            }])
         priority = {"issue": 0, "warning": 1, "info": 2}
         findings = sorted(result.findings, key=lambda item: priority.get(item.severity, 3))
         summary = next((item.model_dump(mode="json") for item in findings if item.id == "could_not_verify_details"), None)

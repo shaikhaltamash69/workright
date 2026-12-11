@@ -23,6 +23,8 @@ class IntakeResult(BaseModel):
     safe_for_llm: bool = False
     derived_flags: Dict[str, Any] = Field(default_factory=dict)
     additional_terms_text: Optional[str] = None
+    identity_block_removed: bool = False
+    words_removed_count: int = 0
 
 
 def _auto_delete_enabled() -> bool:
@@ -70,11 +72,15 @@ def process_upload(path: Union[str, Path], *, engine: Optional[OcrEngine] = None
         warnings = list(extracted.warnings)
         layout_safe = False
         additional_terms_text = None
+        identity_block_removed = False
+        words_removed_count = 0
         if template == "mohre_form":
             masked = mask_party_block(words)
             source_text = "\n".join(rebuild_bilingual_lines(masked.words))
             additional_terms_text = extract_additional_terms_text(masked.words)
             layout_safe = masked.safe_for_llm
+            identity_block_removed = masked.identity_block_removed
+            words_removed_count = masked.words_removed_count
             warnings.extend(masked.warnings)
         else:
             source_text = "\n\n".join(extracted.pages)
@@ -97,6 +103,8 @@ def process_upload(path: Union[str, Path], *, engine: Optional[OcrEngine] = None
             safe_for_llm=layout_safe,
             derived_flags=flags,
             additional_terms_text=additional_terms_text,
+            identity_block_removed=identity_block_removed,
+            words_removed_count=words_removed_count,
         )
     finally:
         if delete_after:

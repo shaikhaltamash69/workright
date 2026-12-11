@@ -4,8 +4,9 @@ import os
 import re
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from app.agent.confirmation import normalize_confirmation_payload
 from app.intake.layout import filter_numbered_additional_terms
 from app.intake.uploads import IntakeResult
 from app.rules.contract_check import ContractCheckResult, ContractDocument, DeductionClause, check_contracts
@@ -102,6 +103,11 @@ class ConfirmationValues(BaseModel):
     term_months: Optional[float] = Field(...)
     working_hours_per_day: Optional[float] = Field(...)
     working_hours_per_week: Optional[float] = Field(...)
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_browser_values(cls, values):
+        return normalize_confirmation_payload(values)
 
 
 class WorkerAnswers(BaseModel):

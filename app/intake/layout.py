@@ -22,6 +22,8 @@ class MaskResult:
     words: List[Word]
     safe_for_llm: bool
     warnings: List[str]
+    identity_block_removed: bool = False
+    words_removed_count: int = 0
 
 
 def _word_list(text: str) -> List[str]:
@@ -425,7 +427,13 @@ def mask_party_block(words: Sequence[Word]) -> MaskResult:
     page, top, bottom = limits
     remaining = [word for word in words if not (word.page == page and top <= word.y0 < bottom)]
     remaining = _mask_header_values(remaining)
-    return MaskResult(words=remaining, safe_for_llm=True, warnings=[])
+    return MaskResult(
+        words=remaining,
+        safe_for_llm=True,
+        warnings=[],
+        identity_block_removed=True,
+        words_removed_count=max(0, len(words) - len(remaining)),
+    )
 
 
 def english_column(words: Sequence[Word]) -> Tuple[List[Word], List[Word]]:
