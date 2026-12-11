@@ -1,7 +1,7 @@
 """Deterministic checks for extracted employment contract fields."""
 from typing import List, Literal, Optional, Set, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 from app.rules import common
 from app.rules.exceptions import RuleNotVerifiedError
@@ -13,6 +13,8 @@ class DeductionClause(BaseModel):
 
 
 class ContractDocument(BaseModel):
+    _extraction_warnings: List[str] = PrivateAttr(default_factory=list)
+
     doc_type: Optional[Literal["offer", "contract", "payslip"]] = None
     work_pattern: Optional[str] = None
     worker_category: Optional[str] = None
@@ -46,6 +48,7 @@ class ContractDocument(BaseModel):
     employer_holds_documents: Optional[bool] = None
     contains_waiver_clause: Optional[bool] = None
     deduction_clauses: Optional[List[DeductionClause]] = None
+    additional_terms_text: Optional[str] = None
 
 
 class Finding(BaseModel):
@@ -374,4 +377,21 @@ def check_contracts(
         meta = _rule(rules, "gratuity", "part_time")
         _record(result, "work_pattern", "info", "The final-settlement calculator does not support this work pattern. Contact MOHRE.", ["work_pattern"], meta)
 
+    missing_ids = set(result.not_verifiable)
+    missing_findings = [
+        finding for finding in result.findings
+        if finding.id in missing_ids and finding.severity == "warning"
+    ]
+    if missing_findings:
+        fields = sorted({field for finding in missing_findings for field in finding.fields})
+        labels = ", ".join(field.replace("_", " ") for field in fields)
+        result.findings = [finding for finding in result.findings if finding not in missing_findings]
+        result.findings.append(Finding(
+            id="could_not_verify_details",
+            severity="info",
+            message="Some details were not stated or remain unknown, so they could not be verified: " + labels + ".",
+            fields=fields,
+            citation=None,
+            status=None,
+        ))
     return result

@@ -7,7 +7,10 @@ from pydantic import BaseModel, Field
 
 from app.intake.ocr import OcrEngine, extract_document
 from app.intake.redact import needs_review, normalise_text, redact
-from app.intake.layout import detect_template, derive_flags, mask_party_block, read_words, rebuild_bilingual_lines
+from app.intake.layout import (
+    detect_template, derive_flags, extract_additional_terms_text, mask_party_block,
+    read_words, rebuild_bilingual_lines,
+)
 
 
 class IntakeResult(BaseModel):
@@ -19,6 +22,7 @@ class IntakeResult(BaseModel):
     layout: Literal["mohre_form", "generic"] = "generic"
     safe_for_llm: bool = False
     derived_flags: Dict[str, Any] = Field(default_factory=dict)
+    additional_terms_text: Optional[str] = None
 
 
 def _auto_delete_enabled() -> bool:
@@ -65,16 +69,21 @@ def process_upload(path: Union[str, Path], *, engine: Optional[OcrEngine] = None
         flags = derive_flags(words) if template else {}
         warnings = list(extracted.warnings)
         layout_safe = False
+        additional_terms_text = None
         if template == "mohre_form":
             masked = mask_party_block(words)
             source_text = "\n".join(rebuild_bilingual_lines(masked.words))
+            additional_terms_text = extract_additional_terms_text(masked.words)
             layout_safe = masked.safe_for_llm
             warnings.extend(masked.warnings)
         else:
             source_text = "\n\n".join(extracted.pages)
             warnings.append("Generic document layout: confirm the redacted preview before sharing with an LLM.")
         source_text = normalise_text(source_text)
-        redaction = redact(source_text)
+        layout_name = "mohre_form" if template else "generic"
+        redaction = redact(source_text, layout=layout_name)
+        if additional_terms_text:
+            additional_terms_text = redact(normalise_text(additional_terms_text), layout=layout_name).text
         warnings.extend(needs_review(redaction.text))
         if template == "mohre_form" and needs_review(redaction.text):
             layout_safe = False
@@ -87,6 +96,7 @@ def process_upload(path: Union[str, Path], *, engine: Optional[OcrEngine] = None
             layout="mohre_form" if template else "generic",
             safe_for_llm=layout_safe,
             derived_flags=flags,
+            additional_terms_text=additional_terms_text,
         )
     finally:
         if delete_after:

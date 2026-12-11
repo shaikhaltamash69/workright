@@ -28,6 +28,22 @@ def _word_list(text: str) -> List[str]:
     return re.findall(r"[\w]+|\([^)]*\)", text.casefold())
 
 
+_ARABIC_SCRIPT = re.compile(r"[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]")
+
+
+def restore_text_layer_token(token: str) -> str:
+    """Restore logical Arabic order from character-pair RTL mojibake in PDF tokens."""
+    def reverse_mojibake_pairs(match):
+        run = match.group(0)
+        pairs = [run[index:index + 2] for index in range(0, len(run), 2)]
+        return "".join(reversed(pairs))
+
+    repaired = re.sub(r"(?:(?:Ø|Ù)[^\s]){2,}", reverse_mojibake_pairs, token)
+    repaired = re.sub(r"(?<=[A-Za-z\u0600-\u06ff])(?:\ufffd|ï¿½)(?=[A-Za-z\u0600-\u06ff])", "-", repaired)
+    pieces = re.split(r"([^\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\ufb50-\ufdff\ufe70-\ufeff]+)", repaired)
+    return "".join(piece[::-1] if _ARABIC_SCRIPT.search(piece) else piece for piece in pieces)
+
+
 def _line_groups(words: Sequence[Word]) -> List[List[Word]]:
     if not words:
         return []
@@ -58,7 +74,7 @@ def _line_groups(words: Sequence[Word]) -> List[List[Word]]:
 
 def rebuild_lines(words: Sequence[Word]) -> List[str]:
     """Cluster by vertical position, then join each line from left to right."""
-    return [" ".join(word.text for word in sorted(group, key=lambda item: item.x0)) for group in _line_groups(words)]
+    return [" ".join(restore_text_layer_token(word.text) for word in sorted(group, key=lambda item: item.x0)) for group in _line_groups(words)]
 
 
 def rebuild_bilingual_lines(words: Sequence[Word]) -> List[str]:
@@ -155,21 +171,42 @@ def rebuild_bilingual_lines(words: Sequence[Word]) -> List[str]:
         paired_right = {right_index for _, right_index in pairs}
         page_rows = []
         for left_index, left_group in enumerate(left_groups):
-            left_text = " ".join(word.text for word in sorted(left_group, key=lambda item: item.x0))
+            left_text = " ".join(restore_text_layer_token(word.text) for word in sorted(left_group, key=lambda item: item.x0))
             right_index = left_to_right.get(left_index)
             right_text = ""
             row_center = center(left_group)
             if right_index is not None:
                 right_group = right_groups[right_index]
-                right_text = " ".join(word.text for word in sorted(right_group, key=lambda item: item.x0, reverse=True))
+                right_text = " ".join(restore_text_layer_token(word.text) for word in sorted(right_group, key=lambda item: item.x0, reverse=True))
                 row_center = (row_center + center(right_group)) / 2
             page_rows.append((row_center, f"{left_text} || {right_text}" if left_text and right_text else left_text or right_text))
         for right_index, right_group in enumerate(right_groups):
             if right_index not in paired_right:
-                right_text = " ".join(word.text for word in sorted(right_group, key=lambda item: item.x0, reverse=True))
+                right_text = " ".join(restore_text_layer_token(word.text) for word in sorted(right_group, key=lambda item: item.x0, reverse=True))
                 page_rows.append((center(right_group), right_text))
         output_rows.extend(text for _, text in sorted(page_rows, key=lambda item: item[0]))
     return output_rows
+
+
+def extract_additional_terms_text(words: Sequence[Word]) -> Optional[str]:
+    """Return literal Article 4 text, excluding its heading and blank numbered slots."""
+    lines = rebuild_bilingual_lines(words)
+    start = None
+    selected = []
+    for line in lines:
+        folded = line.casefold()
+        if start is None:
+            if re.search(r"article\s*\(?\s*4\s*\)?", folded):
+                start = True
+            continue
+        if re.search(r"article\s*\(?\s*5\s*\)?", folded):
+            break
+        content = re.sub(r"(?:^|\|\|)\s*[.()\d\s-]*$", "", line).strip(" |\t")
+        content = re.sub(r"^[.()\d\s-]+(?:\|\|\s*[.()\d\s-]+)?$", "", content).strip()
+        if content:
+            selected.append(content)
+    value = "\n".join(selected).strip()
+    return value or None
 
 
 def _all_text(words: Sequence[Word]) -> str:
@@ -226,7 +263,12 @@ def _has_non_label_value(words: Sequence[Word]) -> bool:
         "phone", "qualification", "academic", "title", "emirate", "email", "e-mail",
         "employee", "address", "sex", "gender", "2.name",
     }
-    return any(word.text.casefold().strip(":#.-") not in labels and re.search(r"[A-Za-z\u0600-\u06ff]", word.text) for word in words)
+    return any(restore_text_layer_token(word.text).casefold().strip(":#.-") not in labels and re.search(r"[A-Za-z\u0600-\u06ff\ufb50-\ufdff\ufe70-\ufeff]", restore_text_layer_token(word.text)) for word in words)
+
+
+def _label_has_value(words: Sequence[Word], pattern: str) -> bool:
+    text = " ".join(restore_text_layer_token(word.text) for word in words).casefold()
+    return bool(re.search(pattern, text) and _has_non_label_value(words))
 
 
 def derive_flags(words: Sequence[Word]) -> dict:
@@ -259,12 +301,21 @@ def derive_flags(words: Sequence[Word]) -> dict:
         doc_type = None
 
     party = _party_words(words)
-    party_text = _all_text(party).casefold()
+    party_text = "\n".join(" ".join(restore_text_layer_token(w.text) for w in sorted(group, key=lambda item: item.x0)) for group in _line_groups(party)).casefold()
     party_value = _has_non_label_value(party)
     nationality_present = bool(re.search(r"\bnationality\b", party_text) and party_value)
     dob_present = bool(re.search(r"\bdate\s+of\s+birth\b", party_text) and re.search(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}", party_text))
     passport_present = bool(re.search(r"\bpassport\b", party_text) and re.search(r"\b[A-Z]{1,2}\d{6,9}[A-Z]?\b", party_text, re.IGNORECASE))
     qualification_present = bool(re.search(r"\bqualification\b", party_text) and party_value)
+    worker_name_present = _label_has_value(party, r"(?:^|\W)(?:2\s*\.\s*)?name(?:\W|$)")
+    employer_name_present = bool(
+        _label_has_value(party, r"(?:employer|first\s+party).{0,30}\bname\b|\bname\b.{0,30}(?:employer|first\s+party)")
+        or (re.search(r"\b(?:employer|first\s+party)\b", party_text) and re.search(r"\bname\b", party_text) and party_value)
+    )
+    employer_address_present = bool(
+        _label_has_value(party, r"(?:employer|first\s+party).{0,30}\baddress\b|\baddress\b.{0,30}(?:employer|first\s+party)")
+        or (re.search(r"\b(?:employer|first\s+party)\b", party_text) and re.search(r"\baddress\b", party_text) and party_value)
+    )
     return {
         "work_pattern": work_pattern,
         "doc_type": doc_type,
@@ -272,6 +323,9 @@ def derive_flags(words: Sequence[Word]) -> dict:
         "date_of_birth_present": dob_present,
         "passport_present": passport_present,
         "qualification_present": qualification_present,
+        "worker_name_present": worker_name_present,
+        "employer_name_present": employer_name_present,
+        "employer_address_present": employer_address_present,
     }
 
 

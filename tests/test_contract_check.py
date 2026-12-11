@@ -32,7 +32,7 @@ def test_clean_contract_has_no_issues_and_some_passes():
 
 def test_missing_mandatory_fields_are_reported():
     result = check_contracts(None, ContractDocument(doc_type="contract"), None)
-    assert any(f.id == "mandatory_fields" and f.severity == "warning" for f in result.findings)
+    assert any(f.id == "could_not_verify_details" and f.severity == "info" and "mandatory_fields" in result.not_verifiable for f in result.findings)
     assert "mandatory_fields" not in result.passed_checks
 
 
@@ -51,7 +51,7 @@ def test_salary_parts_mismatch_is_interpretation_warning():
 def test_specimen_employer_provided_transport_is_not_verifiable():
     result = check_contracts(None, clean(transport_allowance="employer_provided", other_allowances=None), None)
     assert "salary_sum" in result.not_verifiable
-    assert any(f.id == "salary_sum" and "cannot verify the total" in f.message.lower() for f in result.findings)
+    assert any(f.id == "could_not_verify_details" and "transport allowance" in f.message.lower() for f in result.findings)
     share = next(f for f in result.findings if f.id == "basic_share")
     assert "47%" in share.message
     assert share.severity == "info"
@@ -97,7 +97,7 @@ def test_mandatory_field_labels_are_all_mapped_or_explicitly_unmapped():
 
 def test_missing_contract_term_is_reported_as_mandatory_field():
     result = check_contracts(None, clean(term_months=None), None)
-    finding = next(f for f in result.findings if f.id == "mandatory_fields")
+    finding = next(f for f in result.findings if f.id == "could_not_verify_details")
     assert "term_months" in finding.fields
 
 
@@ -198,5 +198,5 @@ def test_part_time_is_routed_for_settlement_scope():
 def test_all_none_inputs_never_create_violations():
     result = check_contracts(None, ContractDocument(), None)
     assert "mandatory_fields" in result.not_verifiable
-    assert any(f.id == "mandatory_fields" for f in result.findings)
+    assert any(f.id == "could_not_verify_details" and f.severity == "info" for f in result.findings)
     assert not [f for f in result.findings if f.severity == "issue"]

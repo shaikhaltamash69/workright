@@ -4,8 +4,8 @@ import pytest
 from reportlab.pdfgen import canvas
 
 from app.intake.layout import (
-    Word, detect_template, derive_flags, english_column, mask_party_block,
-    rebuild_bilingual_lines, rebuild_lines,
+    Word, detect_template, derive_flags, english_column, extract_additional_terms_text,
+    mask_party_block, rebuild_bilingual_lines, rebuild_lines, restore_text_layer_token,
 )
 from app.intake.redact import normalise_text
 from app.intake.uploads import process_upload
@@ -65,6 +65,9 @@ def test_layout_pipeline_masks_party_block_and_keeps_english_contract_terms(tmp_
         "date_of_birth_present": True,
         "passport_present": True,
         "qualification_present": True,
+        "worker_name_present": True,
+        "employer_name_present": False,
+        "employer_address_present": False,
     }
     for private_value in (
         "Synthetic Name Example", "Example Trading LLC", "AB1234567",
@@ -139,6 +142,9 @@ def test_template_detection_and_derived_flags_do_not_retain_party_values():
         "date_of_birth_present": False,
         "passport_present": True,
         "qualification_present": False,
+        "worker_name_present": False,
+        "employer_name_present": False,
+        "employer_address_present": False,
     }
     assert "AB1234567" not in repr(flags)
     assert "AB1234567" not in str(flags)
@@ -154,6 +160,38 @@ def test_template_detection_accepts_official_form_title_when_masthead_is_missing
         Word("TYPE", 52, 40, 80, 50, 1, 600),
     ]
     assert detect_template(words) == "mohre_form"
+
+
+def test_presence_flags_only_expose_boolean_party_field_presence():
+    words = [
+        Word("It", 10, 0, 18, 10, 1, 600), Word("is", 20, 0, 30, 10, 1, 600), Word("on", 32, 0, 45, 10, 1, 600),
+        Word("Employer", 10, 20, 60, 30, 1, 600), Word("Name", 62, 20, 90, 30, 1, 600), Word("Private", 100, 20, 140, 30, 1, 600),
+        Word("Employer", 10, 40, 60, 50, 1, 600), Word("Address", 62, 40, 100, 50, 1, 600), Word("Private", 110, 40, 150, 50, 1, 600),
+        Word("Article", 10, 60, 45, 70, 1, 600), Word("(1)", 47, 60, 60, 70, 1, 600),
+    ]
+    flags = derive_flags(words)
+    assert flags["employer_name_present"] is True
+    assert flags["employer_address_present"] is True
+    assert "Private" not in str(flags)
+
+
+def test_visual_order_mojibake_arabic_letters_are_reordered_by_letter_pair():
+    assert restore_text_layer_token("\u00d8\u00b6\u00d8\u00b1\u00d8\u00b9") == "\u00d8\u00b9\u00d8\u00b1\u00d8\u00b6"
+    assert restore_text_layer_token("\u00d8\u00b1\u00d9\u2021\u00d8\u00b4\u00d8\u00a3") == "\u00d8\u00a3\u00d8\u00b4\u00d9\u2021\u00d8\u00b1"
+    assert restore_text_layer_token("6") == "6"
+    assert restore_text_layer_token("6\u00d8\u00b1\u00d9\u2021\u00d8\u00b4\u00d8\u00a3ABC") == "6\u00d8\u00a3\u00d8\u00b4\u00d9\u2021\u00d8\u00b1ABC"
+    assert restore_text_layer_token("PART\u00ef\u00bf\u00bdTIME") == "PART-TIME"
+    visual_presentation_form = "\ufef2\ufe8b\ufeb0\ufea0\ufedf\u0627"
+    assert normalise_text(restore_text_layer_token(visual_presentation_form)) == "\u0627\u0644\u062c\u0632\u0626\u064a"
+
+
+def test_extract_additional_terms_returns_literal_article_four_only():
+    words = [
+        Word("Article", 10, 10, 45, 20, 1, 600), Word("(4)", 47, 10, 60, 20, 1, 600), Word("Additional", 70, 10, 130, 20, 1, 600), Word("Terms", 135, 10, 165, 20, 1, 600),
+        Word("No", 10, 30, 25, 40, 1, 600), Word("deductions", 27, 30, 90, 40, 1, 600), Word("without", 92, 30, 135, 40, 1, 600), Word("notice", 137, 30, 175, 40, 1, 600),
+        Word("Article", 10, 50, 45, 60, 1, 600), Word("(5)", 47, 50, 60, 60, 1, 600), Word("Declarations", 70, 50, 140, 60, 1, 600),
+    ]
+    assert extract_additional_terms_text(words) == "No deductions without notice"
 
 
 def test_mask_party_block_fails_closed_when_anchor_is_missing():

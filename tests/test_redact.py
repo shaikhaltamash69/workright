@@ -147,3 +147,15 @@ def test_names_without_labels_are_left_for_review_not_redacted():
 
 def test_needs_review_flags_long_digit_runs():
     assert any("digit" in warning.lower() for warning in needs_review("Ref: 1234567890123456"))
+
+
+def test_mohre_mode_keeps_old_contract_dates_and_zero_date_placeholders():
+    text = "Start date 2005-01-01; ending 00/00/0000"
+    assert redact(text, layout="mohre_form").text == text
+    assert "[DOB_1]" in redact(text).text
+
+
+def test_mohre_name_redaction_requires_row_start_label():
+    sentence = "The employee's total period of service is calculated here."
+    assert redact(sentence, layout="mohre_form").text == sentence
+    assert "[NAME_1]" in redact("Employee: Synthetic Worker", layout="mohre_form").text

@@ -10,7 +10,7 @@
 - Local PDF text reading, image/PDF OCR adapter, PII redaction, upload cleanup, and redacted-only smoke script.
 - Coordinate-aware MOHRE form detection, independently aligned bilingual rows, party-block masking, NFKC text normalization, and conservative LLM safety gate with synthetic tests.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 157 passed, including Groq strict-schema request construction, safe-intake gating, prompt-injection delimiting, and confirmation-gated rules checks.
+- Synthetic test suite: 167 passed, including Groq strict-schema request construction, safe-intake gating, prompt-injection delimiting, worker-answer handling, and confirmation-gated rules checks.
 
 ## Phase 2: Document Processing
 
@@ -55,7 +55,7 @@
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 - PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
 - Both local specimens were processed to full redacted outputs under ignored `eval/real/`. The part-time contract exposes probation, leave, weekly rest, salary, notice, and term values on paired bilingual rows. The full-time offer also shows the two-year term in its Arabic clause 1 row, alongside probation, leave, weekly rest, salary, and notice. Known identifier patterns, long digit sequences, and name-like lines did not remain in the reviewed output. Free-text or OCR-misread names remain a limitation and need human review.
-- The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client; no live API request or real contract was sent. A worker confirmation UI has not been built.
+- The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client. One requested live extraction attempt against the redacted part-time specimen failed at network connection (`APIConnectionError`), before receiving a model response; live field accuracy remains unverified. A worker confirmation UI has not been built.
 
 ## Sources
 

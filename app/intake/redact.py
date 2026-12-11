@@ -59,6 +59,10 @@ def _likely_dob(value: str) -> bool:
     return bool(years and min(years) <= _DOB_LIKELY_YEAR_MAX)
 
 
+def _not_zero_date(value: str) -> bool:
+    return any(char.isdigit() and char != "0" for char in value)
+
+
 _KNOWN_LABEL_WORDS = (
     "nationality", "passport", "date of birth", "telephone", "phone", "emirate",
     "e-mail", "email", "title", "academic", "qualification", "occupation", "address",
@@ -70,7 +74,7 @@ def _looks_like_label_row(value: str) -> bool:
     return sum(normalized.count(label) for label in _KNOWN_LABEL_WORDS) >= 2
 
 
-def _candidates(text: str):
+def _candidates(text: str, *, layout: str = "generic"):
     found = []
 
     def add(pattern: str, kind: str, *, flags=re.IGNORECASE, group=0, priority=0, validator=None):
@@ -97,9 +101,10 @@ def _candidates(text: str):
         + re.escape(_ARABIC_DOB_MOJIBAKE)
         + r")(?!\w)\s*[:#\-]?\s*(\d{1,4}[./-]\d{1,2}[./-]\d{1,4})"
     )
-    add(dob_label, "DOB", group=1, priority=80)
+    add(dob_label, "DOB", group=1, priority=80, validator=_not_zero_date)
     date_pattern = r"(?<!\d)(?:\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-]\d{4})(?!\d)"
-    add(date_pattern, "DOB", priority=55, validator=_likely_dob)
+    if layout != "mohre_form":
+        add(date_pattern, "DOB", priority=55, validator=lambda value: _likely_dob(value) and _not_zero_date(value))
 
     card_pattern = r"(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)"
     add(card_pattern, "CARD", priority=75, validator=lambda value: _luhn_valid(value))
@@ -115,6 +120,17 @@ def _candidates(text: str):
     add(r"(?<![\w])(?:\+|00)\s?\d{1,3}(?:[\s().-]*\d){7,12}(?!\d)", "PHONE", priority=65)
     add(r"(?<!\d)0?5\d(?:[\s.-]*\d){7}(?!\d)", "PHONE", priority=65)
     add(r"(?<!\d)971(?:[\s.-]*\d){9}(?!\d)", "PHONE", priority=65)
+
+    if layout == "mohre_form":
+        anchored_name = re.compile(
+            r"(?im)^\s*(?:full\s+name|employee|name|الاسم|اسم\s*الموظف)\b\s*(?::\s*|\s+)([^;\r\n|]+?)(?=\s*(?:\|\||;|\r?$))"
+        )
+        for match in anchored_name.finditer(text):
+            start, end = match.span(1)
+            value = match.group(1).strip()
+            if start < end and not _looks_like_label_row(value):
+                found.append((start, end, "NAME", value, 40))
+        return found
 
     name_label = (
         r"(?<!\w)(?:full\s+name|employee|name|الاسم|اسم\s*الموظف|"
@@ -145,10 +161,10 @@ def _canonical(kind: str, value: str) -> str:
     return " ".join(value.casefold().split())
 
 
-def redact(text: str) -> RedactionResult:
+def redact(text: str, *, layout: str = "generic") -> RedactionResult:
     """Replace recognized PII with stable placeholders; keep the source-to-token map private."""
     text = normalise_digits(text)
-    candidates = _candidates(text)
+    candidates = _candidates(text, layout=layout)
     # Prefer high-confidence/specific patterns, then longer spans; reject overlaps.
     accepted = []
     for candidate in sorted(candidates, key=lambda item: (-item[4], -(item[1] - item[0]), item[0])):
