@@ -13,6 +13,7 @@ from app.rules.contract_check import ContractCheckResult, ContractDocument, Dedu
 
 STRICT_JSON_SCHEMA_MODELS = {"openai/gpt-oss-120b"}
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+GROQ_TIMEOUT_SECONDS = 30.0
 PRESENT_REDACTED = "[provided, redacted]"
 
 EXTRACTION_SYSTEM_PROMPT = """Extract literal facts from employment documents as data for a worker to review.
@@ -204,7 +205,7 @@ def _groq_client():
         from groq import Groq
     except ImportError:
         raise ExtractionError("Install the project requirements to enable Groq extraction.") from None
-    return Groq(api_key=api_key)
+    return Groq(api_key=api_key, timeout=GROQ_TIMEOUT_SECONDS)
 
 
 def extract_contract_fields(intake: IntakeResult, *, client: Any = None, model: Optional[str] = None) -> ContractDocument:

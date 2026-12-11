@@ -77,6 +77,16 @@ pytest
 python -m app.main
 ```
 
+## Run
+
+With the virtual environment active and dependencies installed, start the local web demo:
+
+```powershell
+uvicorn app.main:app --reload
+```
+
+Set `GROQ_API_KEY` in your local environment before using contract field extraction. Do not add API keys or real contracts to Git.
+
 ## Local setup: OCR on Windows
 
 PDF text and OCR image processing run locally. Install the PDF readers and NumPy from `requirements.txt`; Paddle packages are installed separately because the correct PaddlePaddle build depends on the local NVIDIA driver.
