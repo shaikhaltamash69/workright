@@ -38,14 +38,17 @@ def _make_form(path, *, include_top_anchor=True, include_bottom_anchor=True, tem
     pdf.drawString(40, 550, "AB1234567 971551234567")
     pdf.drawString(40, 530, "Pakistan 1988-02-22")
     pdf.drawString(40, 510, "Bachelor of Arts")
+    pdf.drawString(40, 490, "Date of Birth 1990/01/01")
+    pdf.drawString(40, 470, "Emirate / City")
+    pdf.drawString(40, 450, "Dubai")
     pdf.drawString(360, 590, "ARABIC_PRIVATE_NAME")
     pdf.drawString(360, 550, "RIGHT_COLUMN_PRIVATE_PASSPORT")
     if include_bottom_anchor:
-        pdf.drawString(40, 480, "Article (1)")
-    pdf.drawString(40, 450, "Probation period of")
-    pdf.drawString(230, 450, "6 months")
-    pdf.drawString(40, 420, "Monthly salary 3500 Basic 1650 Housing 825")
-    pdf.drawString(360, 390, "ARABIC_COLUMN_KEEP")
+        pdf.drawString(40, 420, "Article (1)")
+    pdf.drawString(40, 390, "Probation period of")
+    pdf.drawString(230, 390, "6 months")
+    pdf.drawString(40, 360, "Monthly salary 3500 Basic 1650 Housing 825")
+    pdf.drawString(360, 330, "ARABIC_COLUMN_KEEP")
     pdf.save()
 
 
@@ -67,7 +70,7 @@ def test_layout_pipeline_masks_party_block_and_keeps_english_contract_terms(tmp_
         "qualification_present": True,
         "worker_name_present": True,
         "employer_name_present": False,
-        "employer_address_present": False,
+        "employer_address_present": True,
     }
     for private_value in (
         "Synthetic Name Example", "Example Trading LLC", "AB1234567",
@@ -188,10 +191,34 @@ def test_visual_order_mojibake_arabic_letters_are_reordered_by_letter_pair():
 def test_extract_additional_terms_returns_literal_article_four_only():
     words = [
         Word("Article", 10, 10, 45, 20, 1, 600), Word("(4)", 47, 10, 60, 20, 1, 600), Word("Additional", 70, 10, 130, 20, 1, 600), Word("Terms", 135, 10, 165, 20, 1, 600),
-        Word("No", 10, 30, 25, 40, 1, 600), Word("deductions", 27, 30, 90, 40, 1, 600), Word("without", 92, 30, 135, 40, 1, 600), Word("notice", 137, 30, 175, 40, 1, 600),
+        Word("1.", 10, 30, 18, 40, 1, 600), Word("No", 20, 30, 35, 40, 1, 600), Word("deductions", 37, 30, 100, 40, 1, 600), Word("without", 102, 30, 145, 40, 1, 600), Word("notice", 147, 30, 185, 40, 1, 600),
         Word("Article", 10, 50, 45, 60, 1, 600), Word("(5)", 47, 50, 60, 60, 1, 600), Word("Declarations", 70, 50, 140, 60, 1, 600),
     ]
     assert extract_additional_terms_text(words) == "No deductions without notice"
+
+
+def test_extract_additional_terms_ignores_printed_standard_sentence():
+    words = [
+        Word("Article", 10, 10, 45, 20, 1, 600), Word("(4)", 47, 10, 60, 20, 1, 600), Word("Additional", 70, 10, 130, 20, 1, 600), Word("Terms", 135, 10, 165, 20, 1, 600),
+        Word("1.", 10, 30, 18, 40, 1, 600),
+        Word("Any", 10, 45, 35, 55, 1, 600), Word("condition", 37, 45, 90, 55, 1, 600), Word("that", 92, 45, 120, 55, 1, 600), Word("violates", 122, 45, 170, 55, 1, 600), Word("the", 172, 45, 195, 55, 1, 600), Word("law", 197, 45, 220, 55, 1, 600),
+        Word("Article", 10, 70, 45, 80, 1, 600), Word("(5)", 47, 70, 60, 80, 1, 600),
+    ]
+    assert extract_additional_terms_text(words) is None
+
+
+def test_rebuild_lines_separates_overlapping_english_lines_by_baseline(tmp_path):
+    from app.intake.layout import read_words
+
+    path = tmp_path / "overlapping_boilerplate.pdf"
+    pdf = canvas.Canvas(str(path), pagesize=(600, 800))
+    pdf.setFont("Helvetica", 11)
+    pdf.drawString(40, 500, "Any condition that violates the provisions of Decree-Law No. 33 of 2021 concerning regulation of labour relations")
+    pdf.drawString(40, 493, "The executive regulations and decisions in force in respect thereof shall be null and void.")
+    pdf.save()
+    lines = rebuild_lines(read_words(path))
+    assert "Any condition that violates the provisions of Decree-Law No. 33 of 2021 concerning regulation of labour relations" in lines
+    assert "The executive regulations and decisions in force in respect thereof shall be null and void." in lines
 
 
 def test_mask_party_block_fails_closed_when_anchor_is_missing():

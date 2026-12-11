@@ -84,7 +84,8 @@ def test_schema_contains_only_contract_stated_fields_all_required_and_nullable()
         "occupation", "workplace", "start_date", "term_months", "working_hours_per_day",
         "working_hours_per_week", "weekly_rest_days", "probation_months", "annual_leave_days",
         "notice_period_days", "notice_days_employer", "notice_days_worker", "total_monthly_wage",
-        "basic_wage", "housing_allowance", "transport_allowance", "other_allowances",
+        "basic_wage", "housing_allowance", "transport_allowance_amount",
+        "transport_provided_by_employer", "other_allowances",
         "contains_waiver_clause", "deduction_clauses", "additional_terms_text",
     }
     schema = ContractDocumentExtraction.model_json_schema()
@@ -171,7 +172,7 @@ def test_invalid_or_extra_model_output_is_rejected_whole_without_text_in_errors(
 
 def test_preview_includes_plain_worker_questions_article_four_and_deductions():
     doc = ContractDocument(
-        additional_terms_text="No deductions except as provided by law.",
+        additional_terms_text="1. No deductions except as provided by law.",
         deduction_clauses=[{"reason": "damage", "percent": None}],
     )
     preview = build_confirmation_preview(doc)
@@ -181,6 +182,28 @@ def test_preview_includes_plain_worker_questions_article_four_and_deductions():
     assert all(question.question.endswith("?") for question in preview.worker_questions)
     assert preview.additional_terms_text == doc.additional_terms_text
     assert preview.deduction_clauses[0].reason == "damage"
+
+
+def test_boilerplate_only_additional_terms_are_removed_and_written_item_is_kept():
+    boilerplate = (
+        "Any condition that violates the provisions of Decree-Law No. 33 of 2021 "
+        "shall be null and void."
+    )
+    boilerplate_doc = extract_contract_fields(
+        _intake(), client=FakeGroqClient(_payload(additional_terms_text=boilerplate)),
+    )
+    assert boilerplate_doc.additional_terms_text is None
+    written_doc = extract_contract_fields(
+        _intake(), client=FakeGroqClient(_payload(
+            additional_terms_text="1. Employee must pay AED 500 for uniform",
+        )),
+    )
+    assert written_doc.additional_terms_text == "Employee must pay AED 500 for uniform"
+
+
+def test_preview_explains_when_no_additional_terms_were_written():
+    preview = build_confirmation_preview(ContractDocument(additional_terms_text=None))
+    assert preview.additional_terms_text == "No additional terms written in this document"
 
 
 def test_unknown_answers_are_valid_and_missing_answers_block_check():
@@ -242,11 +265,13 @@ def test_mohre_specimen_like_values_reach_confirmation_preview():
     fake = FakeGroqClient(_payload(
         term_months=24, probation_months=6, annual_leave_days=30, weekly_rest_days=2,
         notice_period_days=30, total_monthly_wage=3500, basic_wage=1650,
-        housing_allowance=825, transport_allowance="employer_provided",
-        other_allowances=0, working_hours_per_day=None, working_hours_per_week=None,
+        housing_allowance=825, transport_allowance_amount=None,
+        other_allowances=0, transport_provided_by_employer=True,
+        working_hours_per_day=None, working_hours_per_week=None,
     ))
     intake = _intake("2. probation || 6 months\n3. annual leave || 30 days", article4=None)
     doc = extract_contract_fields(intake, client=fake)
+    assert doc.transport_allowance == "employer_provided"
     preview = build_confirmation_preview(doc)
     displayed = {item.field: item.extracted_value for item in preview.fields_to_confirm}
     assert displayed["probation_months"] == 6
@@ -260,6 +285,29 @@ def test_mohre_specimen_like_values_reach_confirmation_preview():
     assert displayed["transport_allowance"] == "employer_provided"
     assert displayed["working_hours_per_day"] is None
     assert displayed["working_hours_per_week"] is None
+
+
+def test_transport_amount_is_kept_when_amount_and_employer_flag_are_both_present():
+    document = extract_contract_fields(
+        _intake(), client=FakeGroqClient(_payload(
+            transport_allowance_amount=125.0,
+            transport_provided_by_employer=True,
+        )),
+    )
+    assert document.transport_allowance == 125.0
+
+
+def test_transport_schema_validation_diagnostics_include_only_field_and_types():
+    bad = _payload(transport_provided_by_employer="secret transport detail")
+    with pytest.raises(ExtractionError) as caught:
+        extract_contract_fields(_intake(), client=FakeGroqClient(bad))
+    assert "transport_provided_by_employer" in str(caught.value)
+    assert "secret transport detail" not in str(caught.value)
+    assert caught.value.validation_details == [{
+        "field": "transport_provided_by_employer",
+        "expected_type": "boolean or null",
+        "received_type": "str",
+    }]
 
 
 def test_extract_smoke_defaults_to_offline_stub_and_never_prints_document_text(tmp_path, monkeypatch, capsys):
@@ -277,3 +325,27 @@ def test_extract_smoke_defaults_to_offline_stub_and_never_prints_document_text(t
     assert "probation_months" in output
     assert "Did you pay any recruitment" in output
     assert "DO_NOT_PRINT_THIS_REDACTED_DOCUMENT" not in output
+
+
+def test_extract_smoke_debug_prints_types_but_never_invalid_value(tmp_path, monkeypatch, capsys):
+    from scripts import extract_smoke
+
+    source = tmp_path / "synthetic.pdf"
+    source.write_bytes(b"synthetic only")
+    monkeypatch.setattr(extract_smoke, "process_upload", lambda _path: _intake())
+    monkeypatch.setattr(
+        extract_smoke, "extract_contract_fields",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(ExtractionError(
+            "Groq response invalid", validation_details=[{
+                "field": "transport_provided_by_employer",
+                "expected_type": "boolean or null", "received_type": "str",
+            }],
+        )),
+    )
+    monkeypatch.setattr("sys.argv", ["extract_smoke.py", str(source), "--debug"])
+    assert extract_smoke.main() == 1
+    output = capsys.readouterr().out
+    assert "transport_provided_by_employer" in output
+    assert "expected: boolean or null" in output
+    assert "received type: str" in output
+    assert "private received value" not in output

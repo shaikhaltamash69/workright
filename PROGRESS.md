@@ -9,8 +9,9 @@
 - Deterministic gratuity, wage delay, and contract checks with synthetic tests.
 - Local PDF text reading, image/PDF OCR adapter, PII redaction, upload cleanup, and redacted-only smoke script.
 - Coordinate-aware MOHRE form detection, independently aligned bilingual rows, party-block masking, NFKC text normalization, and conservative LLM safety gate with synthetic tests.
+- Article 4 extraction keeps only text attached to numbered items 1-4, filters printed boilerplate, and shows an empty-state message. Vertically overlapping English lines are reconstructed separately.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 167 passed, including Groq strict-schema request construction, safe-intake gating, prompt-injection delimiting, worker-answer handling, and confirmation-gated rules checks.
+- Synthetic test suite: 174 passed, including Groq strict-schema request construction, safe-intake gating, prompt-injection delimiting, worker-answer handling, transport type diagnostics, Article 4 filtering, and confirmation-gated rules checks.
 
 ## Phase 2: Document Processing
 
@@ -55,7 +56,8 @@
 - Free zone rules are not covered by the available sources and are routed without a legal conclusion.
 - PaddlePaddle GPU inference was exercised with English and Arabic models on a generated synthetic image; no worker document was used for this check.
 - Both local specimens were processed to full redacted outputs under ignored `eval/real/`. The part-time contract exposes probation, leave, weekly rest, salary, notice, and term values on paired bilingual rows. The full-time offer also shows the two-year term in its Arabic clause 1 row, alongside probation, leave, weekly rest, salary, and notice. Known identifier patterns, long digit sequences, and name-like lines did not remain in the reviewed output. Free-text or OCR-misread names remain a limitation and need human review.
-- The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client. One requested live extraction attempt against the redacted part-time specimen failed at network connection (`APIConnectionError`), before receiving a model response; live field accuracy remains unverified. A worker confirmation UI has not been built.
+- The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client, and one live extraction of the redacted part-time specimen was completed after the transport schema fix. A worker confirmation UI has not been built.
+- After splitting transport into nullable amount/provided-by-employer fields, a live Groq request returned probation 6, annual leave 30, weekly rest 2, notice 30, term 24 months, total/basic/housing 3500/1650/825, and employer-provided transport. Other allowances and working hours were null. The MOHRE Emirate-as-address flag is an interpretation for presence only; the form has no separate employer-address field.
 
 ## Sources
 

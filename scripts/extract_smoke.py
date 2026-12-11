@@ -39,6 +39,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Smoke-test safe contract field extraction.")
     parser.add_argument("path", type=Path, help="Input PDF; processed on a temporary copy")
     parser.add_argument("--live", action="store_true", help="Explicitly send redacted text to Groq")
+    parser.add_argument("--debug", action="store_true", help="On validation failure, show safe field/type diagnostics only")
     args = parser.parse_args()
     if not args.path.is_file():
         parser.error("input path must be an existing file")
@@ -73,6 +74,9 @@ def main() -> int:
     except ExtractionError as exc:
         # ExtractionError contains only a sanitized provider category/status.
         print(f"Extraction smoke failed: {exc}")
+        if args.debug:
+            for detail in exc.validation_details:
+                print(f"Validation field: {detail['field']}; expected: {detail['expected_type']}; received type: {detail['received_type']}")
         return 1
     except Exception as exc:
         # Do not show exception messages, prompts, provider payloads, or document excerpts.

@@ -73,8 +73,26 @@ def _line_groups(words: Sequence[Word]) -> List[List[Word]]:
 
 
 def rebuild_lines(words: Sequence[Word]) -> List[str]:
-    """Cluster by vertical position, then join each line from left to right."""
-    return [" ".join(restore_text_layer_token(word.text) for word in sorted(group, key=lambda item: item.x0)) for group in _line_groups(words)]
+    """Rebuild lines, separating vertically overlapping text by baseline first."""
+    lines = []
+    for group in _line_groups(words):
+        heights = [word.y1 - word.y0 for word in group if word.y1 > word.y0]
+        split_tolerance = max(1.0, median(heights) * 0.45 if heights else 1.0)
+        subgroups: List[List[Word]] = []
+        for word in sorted(group, key=lambda item: ((item.y0 + item.y1) / 2, item.x0)):
+            center = (word.y0 + word.y1) / 2
+            matching = next((candidate for candidate in reversed(subgroups)
+                             if abs(center - median((item.y0 + item.y1) / 2 for item in candidate)) <= split_tolerance), None)
+            if matching is None:
+                subgroups.append([word])
+            else:
+                matching.append(word)
+        # x0 is the left edge used to restore the word order within each English line.
+        lines.extend(
+            " ".join(restore_text_layer_token(word.text) for word in sorted(line, key=lambda item: item.x0))
+            for line in subgroups
+        )
+    return lines
 
 
 def rebuild_bilingual_lines(words: Sequence[Word]) -> List[str]:
@@ -188,8 +206,25 @@ def rebuild_bilingual_lines(words: Sequence[Word]) -> List[str]:
     return output_rows
 
 
+def filter_numbered_additional_terms(text: Optional[str]) -> Optional[str]:
+    """Keep only content attached to numbered Article 4 items 1–4."""
+    if not text:
+        return None
+    selected = []
+    for line in text.splitlines():
+        for segment in line.split("||"):
+            segment = segment.strip()
+            starts = re.match(r"^[.()\s:-]*([1-4١-٤])[.()\s:-]*(.*?)\s*$", segment)
+            ends = re.match(r"^(.*?)\s*[.()\s:-]*([1-4١-٤])\s*[.()\s:-]*$", segment)
+            content = (starts.group(2) if starts else ends.group(1) if ends else "").strip()
+            if content:
+                selected.append(content)
+    value = "\n".join(selected).strip()
+    return value or None
+
+
 def extract_additional_terms_text(words: Sequence[Word]) -> Optional[str]:
-    """Return literal Article 4 text, excluding its heading and blank numbered slots."""
+    """Return only text written beside the numbered Article 4 blank lines."""
     lines = rebuild_bilingual_lines(words)
     start = None
     selected = []
@@ -201,12 +236,8 @@ def extract_additional_terms_text(words: Sequence[Word]) -> Optional[str]:
             continue
         if re.search(r"article\s*\(?\s*5\s*\)?", folded):
             break
-        content = re.sub(r"(?:^|\|\|)\s*[.()\d\s-]*$", "", line).strip(" |\t")
-        content = re.sub(r"^[.()\d\s-]+(?:\|\|\s*[.()\d\s-]+)?$", "", content).strip()
-        if content:
-            selected.append(content)
-    value = "\n".join(selected).strip()
-    return value or None
+        selected.append(line)
+    return filter_numbered_additional_terms("\n".join(selected))
 
 
 def _all_text(words: Sequence[Word]) -> str:
@@ -271,6 +302,40 @@ def _label_has_value(words: Sequence[Word], pattern: str) -> bool:
     return bool(re.search(pattern, text) and _has_non_label_value(words))
 
 
+def _label_and_value_on_same_line(words: Sequence[Word], label_pattern: str, *, numeric: bool = False) -> bool:
+    """Presence-only check for a field label and an adjacent non-empty value."""
+    for group in _line_groups(words):
+        tokens = [restore_text_layer_token(word.text) for word in group]
+        line = " ".join(tokens).casefold()
+        if not re.search(label_pattern, line):
+            continue
+        if numeric and any(re.search(r"\d", token) for token in tokens):
+            return True
+        if not numeric and _has_non_label_value(group):
+            return True
+    return False
+
+
+def _emirate_value_present(words: Sequence[Word]) -> bool:
+    """Treat a nearby filled Emirate/City box as address presence (interpretation)."""
+    groups = _line_groups(words)
+    centers = [median((word.y0 + word.y1) / 2 for word in group) for group in groups]
+    for index, group in enumerate(groups):
+        line = " ".join(restore_text_layer_token(word.text) for word in group).casefold()
+        if not re.search(r"\bemirate\b", line):
+            continue
+        if _has_non_label_value(group):
+            return True
+        nearby = [
+            other for other, center in enumerate(centers)
+            if other != index and abs(center - centers[index]) <= 25
+            and _has_non_label_value(groups[other])
+        ]
+        if nearby:
+            return True
+    return False
+
+
 def derive_flags(words: Sequence[Word]) -> dict:
     """Compute only booleans and categories; never retain party values."""
     text = _all_text(words)
@@ -304,7 +369,7 @@ def derive_flags(words: Sequence[Word]) -> dict:
     party_text = "\n".join(" ".join(restore_text_layer_token(w.text) for w in sorted(group, key=lambda item: item.x0)) for group in _line_groups(party)).casefold()
     party_value = _has_non_label_value(party)
     nationality_present = bool(re.search(r"\bnationality\b", party_text) and party_value)
-    dob_present = bool(re.search(r"\bdate\s+of\s+birth\b", party_text) and re.search(r"\d{1,4}[./-]\d{1,2}[./-]\d{1,4}", party_text))
+    dob_present = _label_and_value_on_same_line(party, r"\bdate\s+of\s+birth\b", numeric=True)
     passport_present = bool(re.search(r"\bpassport\b", party_text) and re.search(r"\b[A-Z]{1,2}\d{6,9}[A-Z]?\b", party_text, re.IGNORECASE))
     qualification_present = bool(re.search(r"\bqualification\b", party_text) and party_value)
     worker_name_present = _label_has_value(party, r"(?:^|\W)(?:2\s*\.\s*)?name(?:\W|$)")
@@ -312,9 +377,12 @@ def derive_flags(words: Sequence[Word]) -> dict:
         _label_has_value(party, r"(?:employer|first\s+party).{0,30}\bname\b|\bname\b.{0,30}(?:employer|first\s+party)")
         or (re.search(r"\b(?:employer|first\s+party)\b", party_text) and re.search(r"\bname\b", party_text) and party_value)
     )
+    # MOHRE forms provide an Emirate but no separate employer address box. Treating
+    # a filled Emirate field as an address is an interpretation for presence only.
     employer_address_present = bool(
         _label_has_value(party, r"(?:employer|first\s+party).{0,30}\baddress\b|\baddress\b.{0,30}(?:employer|first\s+party)")
         or (re.search(r"\b(?:employer|first\s+party)\b", party_text) and re.search(r"\baddress\b", party_text) and party_value)
+        or _emirate_value_present(party)
     )
     return {
         "work_pattern": work_pattern,

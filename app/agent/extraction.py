@@ -4,8 +4,9 @@ import os
 import re
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.intake.layout import filter_numbered_additional_terms
 from app.intake.uploads import IntakeResult
 from app.rules.contract_check import ContractCheckResult, ContractDocument, DeductionClause, check_contracts
 
@@ -22,9 +23,13 @@ legal outcomes, assess compliance, or give legal advice. Return null for absent,
 redacted, conflicting, or unclear values. A placeholder such as [DOB_1] is not a date.
 Keep dates as printed. Convert an explicitly stated duration to months only if the unit
 is clear. Do not infer a start date from an offer or signature date. Return the literal
-Additional Terms text from Article 4 as additional_terms_text, or null if blank/unclear.
-Return deductions only when stated in the document. Every schema field is required;
-use null when unknown."""
+For additional_terms_text, include ONLY words written into numbered blank items 1-4
+under Article (4) "Additional Terms". Exclude the printed standard sentence stating
+that unlawful conditions are void. Return null when the numbered lines are empty.
+If the text says the employer provides transport and gives no amount, set
+transport_provided_by_employer true and transport_allowance_amount null. Return
+deductions only when stated in the document. Every schema field is required; use null
+when unknown."""
 
 
 class ExtractionDeductionClause(BaseModel):
@@ -54,22 +59,21 @@ class ContractDocumentExtraction(BaseModel):
     total_monthly_wage: Optional[float] = Field(...)
     basic_wage: Optional[float] = Field(...)
     housing_allowance: Optional[float] = Field(...)
-    transport_allowance: Optional[Union[float, str]] = Field(...)
+    transport_allowance_amount: Optional[float] = Field(...)
+    transport_provided_by_employer: Optional[bool] = Field(...)
     other_allowances: Optional[float] = Field(...)
     contains_waiver_clause: Optional[bool] = Field(...)
     deduction_clauses: Optional[List[ExtractionDeductionClause]] = Field(...)
-    additional_terms_text: Optional[str] = Field(...)
-
-    @field_validator("transport_allowance")
-    @classmethod
-    def validate_transport_allowance(cls, value):
-        if isinstance(value, str) and value != "employer_provided":
-            raise ValueError("transport allowance must be an amount or employer_provided")
-        return value
-
+    additional_terms_text: Optional[str] = Field(
+        ..., description="Only text written into numbered blank items 1-4 under Article 4; exclude printed boilerplate; null if empty."
+    )
 
 class ExtractionError(RuntimeError):
     """Safe, content-free extraction failure."""
+
+    def __init__(self, message: str, *, validation_details=None):
+        super().__init__(message)
+        self.validation_details = list(validation_details or [])
 
 
 class UnsafeDocumentError(ValueError):
@@ -153,7 +157,7 @@ class ContractExtractionPreview(BaseModel):
     document: ContractDocument
     fields_to_confirm: List[ConfirmationItem]
     worker_questions: List[WorkerQuestion]
-    additional_terms_text: Optional[str] = None
+    additional_terms_text: str = "No additional terms written in this document"
     deduction_clauses: Optional[List[DeductionClause]] = None
     warnings: List[str] = Field(default_factory=list)
     confirmed: bool = False
@@ -230,10 +234,25 @@ def extract_contract_fields(intake: IntakeResult, *, client: Any = None, model: 
     except ExtractionError:
         raise
     except ValidationError as exc:
+        raw_errors = exc.errors()
         fields = sorted({".".join(str(part) for part in error.get("loc", ())) for error in exc.errors(include_input=False)})
         safe_fields = ", ".join(field for field in fields if field)[:240]
         suffix = f" Fields: {safe_fields}." if safe_fields else ""
-        raise ExtractionError("Groq returned a response that could not be validated." + suffix) from None
+        expected = {
+            "str": "string or null", "float": "number or null", "bool": "boolean or null",
+            "list": "array or null",
+        }
+        details = []
+        for error in raw_errors:
+            loc = error.get("loc", ())
+            field = str(loc[0]) if loc else "response"
+            model_field = ContractDocumentExtraction.model_fields.get(field)
+            annotation_text = str(model_field.annotation) if model_field else ""
+            expected_type = next((label for py_type, label in expected.items() if py_type in annotation_text), "schema type")
+            received_type = type(error.get("input")).__name__
+            details.append({"field": field, "expected_type": expected_type, "received_type": received_type})
+        raise ExtractionError("Groq returned a response that could not be validated." + suffix,
+                             validation_details=details) from None
     except (AttributeError, IndexError, TypeError, ValueError):
         raise ExtractionError("Groq returned a response that could not be validated.") from None
     except Exception as exc:
@@ -242,6 +261,14 @@ def extract_contract_fields(intake: IntakeResult, *, client: Any = None, model: 
         raise ExtractionError("Groq extraction failed; no fields were returned" + detail + ".") from None
 
     values = extracted.model_dump()
+    transport_amount = values.pop("transport_allowance_amount")
+    transport_employer_provided = values.pop("transport_provided_by_employer")
+    values["transport_allowance"] = (
+        transport_amount if transport_amount is not None
+        else "employer_provided" if transport_employer_provided is True
+        else None
+    )
+    values["additional_terms_text"] = filter_numbered_additional_terms(values.get("additional_terms_text"))
     intake_warnings = list(intake.warnings)
     flags = intake.derived_flags
     for key in ("doc_type", "work_pattern"):
@@ -293,7 +320,7 @@ def build_confirmation_preview(document: ContractDocument) -> ContractExtraction
         document=document,
         fields_to_confirm=fields,
         worker_questions=questions,
-        additional_terms_text=document.additional_terms_text,
+        additional_terms_text=document.additional_terms_text or "No additional terms written in this document",
         deduction_clauses=document.deduction_clauses,
         warnings=list(document._extraction_warnings),
     )
