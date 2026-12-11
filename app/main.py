@@ -16,7 +16,11 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from app.agent.confirmation import normalize_confirmation_payload, safe_validation_problems
+from app.agent.confirmation import (
+    ANSWER_FIELD_NAMES,
+    normalize_confirmation_payload,
+    safe_validation_problems,
+)
 from app.agent.extraction import (
     ConfirmationRequiredError,
     ConfirmationValues,
@@ -243,7 +247,11 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
         if record.preview is None:
             raise HTTPException(status_code=409, detail="Extract fields and review the confirmation form first.")
         try:
-            normalized_values = normalize_confirmation_payload(request.values)
+            values_without_answer_fields = {
+                key: value for key, value in request.values.items()
+                if key not in ANSWER_FIELD_NAMES
+            }
+            normalized_values = normalize_confirmation_payload(values_without_answer_fields)
             values = ConfirmationValues.model_validate(normalized_values)
             answers = WorkerAnswers.model_validate(request.answers)
         except ValidationError as exc:

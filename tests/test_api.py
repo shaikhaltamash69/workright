@@ -1,4 +1,6 @@
 import json
+import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -56,6 +58,18 @@ def _make_pdf(path, *, mohre=True, injected=""):
 
 def _upload(client, path, *, filename="contract.pdf", content_type="application/pdf"):
     return client.post("/api/intake", files={"file": (filename, path.read_bytes(), content_type)})
+
+
+def _node_build_confirm_payload(entries):
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required to exercise the browser payload builder contract.")
+    script = "const p=require('./web/payload.js');const e=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(p.buildConfirmPayload('sample-session',e)));"
+    result = subprocess.run(
+        [node, "-e", script], input=json.dumps(entries), text=True,
+        capture_output=True, cwd=Path(__file__).resolve().parents[1], check=True,
+    )
+    return json.loads(result.stdout)
 
 
 def test_mohre_pdf_happy_path_redacts_extracts_confirms_and_checks(tmp_path):
@@ -139,6 +153,65 @@ def test_invalid_confirmation_response_never_echoes_submitted_value():
         assert secret_value not in response.text
 
 
+def test_node_built_browser_payload_confirms_sample_and_returns_expected_findings():
+    entries = [
+        ["total_monthly_wage", "4000"], ["basic_wage", "2500"],
+        ["housing_allowance", "1000"], ["transport_allowance", "amount"],
+        ["transport_allowance_amount", "250"], ["other_allowances", "0"],
+        ["probation_months", "3"], ["notice_period_days", "30"],
+        ["notice_days_employer", "30"], ["notice_days_worker", "30"],
+        ["annual_leave_days", "30"], ["weekly_rest_days", "1"],
+        ["term_months", "24"], ["working_hours_per_day", ""],
+        ["working_hours_per_week", ""],
+        ["paid_recruitment_fee", "yes"], ["employer_holds_documents", "unknown"],
+        ["received_copy", "unknown"],
+    ]
+    payload = _node_build_confirm_payload(entries)
+    assert set(payload["values"]) == {
+        "total_monthly_wage", "basic_wage", "housing_allowance", "transport_allowance",
+        "other_allowances", "probation_months", "notice_period_days", "notice_days_employer",
+        "notice_days_worker", "annual_leave_days", "weekly_rest_days", "term_months",
+        "working_hours_per_day", "working_hours_per_week",
+    }
+    assert set(payload["answers"]) == {
+        "paid_recruitment_fee", "employer_holds_documents", "received_copy",
+    }
+    assert payload["values"]["transport_allowance"] == 250
+    assert payload["values"]["other_allowances"] == 0
+
+    sample_values = {name: None for name in ContractDocumentExtraction.model_fields}
+    sample_values.update({
+        "total_monthly_wage": 4000, "basic_wage": 2500, "housing_allowance": 1000,
+        "transport_allowance_amount": 250, "other_allowances": 0,
+        "probation_months": 3, "annual_leave_days": 30, "weekly_rest_days": 1,
+        "notice_period_days": 30, "notice_days_employer": 30, "notice_days_worker": 30,
+        "term_months": 24,
+    })
+    app = main.create_app(llm_client=FakeGroq(sample_values))
+    with TestClient(app) as client:
+        preview = client.post("/api/extract", json={"sample": True}).json()
+        payload["session_id"] = preview["session_id"]
+        # Also exercise tolerance for a legacy client that duplicated answers in values.
+        payload["values"].update(payload["answers"])
+        response = client.post("/api/confirm", json=payload)
+        assert response.status_code == 200, response.text
+        findings = {item["id"]: item for item in response.json()["findings"]}
+        assert findings["recruitment_fee"]["severity"] == "issue"
+        assert "Article 6(4)" in findings["recruitment_fee"]["citation"]
+        assert findings["salary_sum"]["severity"] == "warning"
+        assert findings["could_not_verify_details"]["severity"] == "info"
+
+
+def test_node_confirmation_builder_drops_unknown_fields():
+    payload = _node_build_confirm_payload([
+        ["total_monthly_wage", "4000"], ["worker_secret", "should-not-forward"],
+        ["paid_recruitment_fee", "no"], ["unknown_answer", "yes"],
+    ])
+    assert "worker_secret" not in payload["values"]
+    assert "unknown_answer" not in payload["answers"]
+    assert payload["values"]["total_monthly_wage"] == 4000
+
+
 def test_sample_route_and_sample_extraction_work_without_uploaded_file():
     sample_values = {name: None for name in ContractDocumentExtraction.model_fields}
     sample_values.update({
@@ -156,6 +229,8 @@ def test_sample_route_and_sample_extraction_work_without_uploaded_file():
         page = client.get("/")
         assert page.status_code == 200
         assert 'capture="environment"' in page.text
+        assert '/static/payload.js' in page.text
+        assert client.get("/static/payload.js").status_code == 200
         sample = client.get("/api/sample")
         assert sample.status_code == 200
         assert "SYNTHETIC MOHRE-STYLE" in sample.json()["redacted_preview"]

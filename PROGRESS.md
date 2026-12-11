@@ -12,7 +12,7 @@
 - Article 4 extraction keeps only text attached to numbered items 1-4, filters printed boilerplate, and shows an empty-state message. Vertically overlapping English lines are reconstructed separately.
 - FastAPI pipeline and browser demo: local upload/redaction, redacted-only TTL sessions, safe extraction and confirmation, deterministic contract/gratuity/wage-delay endpoints, and a synthetic sample path.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 185 passed, including API confirmation with browser-style string values, content-free 422 responses, sample findings, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, and Article 4 filtering.
+- Synthetic test suite: 187 passed, including the Node-tested browser payload builder, API confirmation with browser-style string values, content-free 422 responses, sample findings, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, and Article 4 filtering.
 
 ## Phase 2: Document Processing
 
