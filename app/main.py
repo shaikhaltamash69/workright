@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 import tempfile
 import time
-from typing import Any, Optional, Set
+from typing import Any, Literal, Optional, Set
 from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
@@ -75,6 +75,7 @@ class ConfirmRequest(BaseModel):
     session_id: str
     values: dict[str, Any]
     answers: dict[str, Any]
+    lang: Literal["en", "hi", "ur"] = "en"
 
 
 class GratuityRequest(BaseModel):
@@ -115,6 +116,7 @@ class ComplaintPackRequest(BaseModel):
     gratuity: Optional[dict[str, Any]] = None
     wage_delay: Optional[dict[str, Any]] = None
     identity: Optional[ComplaintIdentity] = None
+    lang: Literal["en", "hi", "ur"] = "en"
 
 
 def _sample_intake() -> IntakeResult:
@@ -295,12 +297,13 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
         record.confirmed_document = confirmed.document.model_dump(mode="json")
         record.findings = [item.model_dump(mode="json") for item in findings]
         record.worker_answers = answers.model_dump(mode="json")
-        worker_findings = attach_findings(record.findings)
+        worker_findings = attach_findings(record.findings, request.lang)
         return {
             "findings": worker_findings,
-            "passed_checks": [label_for(check_id) for check_id in result.passed_checks],
+            "passed_checks": [label_for(check_id, request.lang) for check_id in result.passed_checks],
             "not_verifiable_summary": next((item for item in worker_findings if item["id"] == "could_not_verify_details"), None),
-            "disclaimer": DISCLAIMER,
+            "disclaimer": DISCLAIMER if request.lang == "en" else ("जानकारी है, कानूनी सलाह नहीं। MOHRE से संपर्क करें: mohre.gov.ae" if request.lang == "hi" else "یہ معلومات ہیں، قانونی مشورہ نہیں۔ MOHRE سے رابطہ کریں: mohre.gov.ae"),
+            "translation_reviewed": request.lang == "en",
         }
 
     @app.post("/api/complaint-pack")
@@ -320,7 +323,7 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
             if record.confirmed_document is None or record.findings is None:
                 return JSONResponse(status_code=409, content={"detail": "Confirm the contract details before downloading the information pack."})
             contract_fields = record.confirmed_document
-            findings = attach_findings(record.findings)
+            findings = attach_findings(record.findings, request.lang)
             worker_statements = record.worker_answers or {}
         identity = request.identity.model_dump(exclude_none=True) if request.identity else {}
         # Identity goes directly to PDF construction and nowhere in session state,
@@ -333,6 +336,7 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
                 "wage_delay": request.wage_delay,
                 "worker_statements": worker_statements,
                 "identity": identity,
+                "lang": request.lang,
             })
         except Exception:
             return JSONResponse(status_code=422, content=[{

@@ -1,5 +1,3 @@
-﻿# Plain English labels and worker messages for every deterministic finding/check id.
-# Citations are always supplied by the finding itself.
 messages:
   en:
     mandatory_fields:
@@ -48,7 +46,8 @@ messages:
       next_step: You can raise this with MOHRE at mohre.gov.ae. Keep any receipts or bank statements.
     held_documents:
       label: Official documents
-      message: You told us that your employer keeps your official documents. This answer is not verified by the document.
+      message: You told us that your employer keeps your official documents. This answer is not verified by the
+        document.
       next_step: You can contact MOHRE at mohre.gov.ae. Keep your contract and any related messages.
     languages:
       label: Contract languages
@@ -82,3 +81,212 @@ messages:
       label: Details to confirm
       message: Some details were not stated or could not be verified.
       next_step: Keep your contract, payslips, and bank statements.
+  hi:
+    mandatory_fields:
+      label: आवश्यक अनुबंध विवरण
+      message: दस्तावेज़ में कुछ आवश्यक विवरण गायब थे या पढ़े नहीं जा सके।
+      next_step: अपना अनुबंध और संबंधित संदेश या वेतन पर्चियाँ रखें।
+      reviewed: false
+    salary_sum:
+      label: वेतन विवरण
+      message: कुछ राशियाँ गायब हैं या मेल नहीं खाती हैं, इसलिए वेतन के आँकड़ों की समीक्षा की आवश्यकता है।
+      next_step: अपना अनुबंध, वेतन पर्चियाँ और बैंक विवरण रखें।
+      reviewed: false
+    basic_share:
+      label: मूल वेतन का हिस्सा
+      message: मूल वेतन आपके कुल वेतन का एक हिस्सा है और इसका उपयोग भत्ता (gratuity) की गणना के लिए किया जाता है।
+      next_step: अपना अनुबंध और वेतन पर्चियाँ रखें।
+      reviewed: false
+    probation:
+      label: प्रोबेशन अवधि
+      message: दस्तावेज़ में दिखाई गई प्रोबेशन अवधि निर्धारित सीमा से बाहर है।
+      next_step: अपना अनुबंध और वेतन पर्चियाँ रखें।
+      reviewed: false
+    notice_period:
+      label: नोटिस अवधि
+      message: दस्तावेज़ में दिखाई गई नोटिस अवधि निर्धारित सीमा से बाहर है या समीक्षा की आवश्यकता है।
+      next_step: अपना अनुबंध और नोटिस के बारे में कोई भी संदेश रखें।
+      reviewed: false
+    notice_period_max:
+      label: नोटिस अवधि अधिकतम
+      message: उपलब्ध सत्यापित नियम से अधिकतम नोटिस अवधि की जाँच नहीं की जा सकी।
+      next_step: अपना अनुबंध और नोटिस के बारे में कोई भी संदेश रखें।
+      reviewed: false
+    notice_balance:
+      label: नोटिस अवधि न्यायसंगतता
+      message: कर्मचारी की अवधि लंबी है या एक पक्ष गायब है, इसलिए नोटिस अवधियों की समीक्षा की आवश्यकता है।
+      next_step: अपना अनुबंध और नोटिस के बारे में कोई भी संदेश रखें।
+      reviewed: false
+    working_hours:
+      label: कार्य समय
+      message: कार्य समय गायब हैं या मानक सीमा से अधिक हैं, इसलिए समीक्षा की आवश्यकता है।
+      next_step: अपना अनुबंध और अपने कार्य समय-सारणी को दर्शाते हुए कोई भी संदेश रखें।
+      reviewed: false
+    weekly_rest:
+      label: साप्ताहिक विश्राम
+      message: दिखाया गया साप्ताहिक विश्राम निर्धारित न्यूनतम से कम है या जाँच नहीं की जा सकी।
+      next_step: अपना अनुबंध और अपने कार्य समय-सारणी को दर्शाते हुए कोई भी संदेश रखें।
+      reviewed: false
+    annual_leave:
+      label: वार्षिक छुट्टी
+      message: दिखाई गई वार्षिक छुट्टी पूरे वर्ष के न्यूनतम से कम है या जाँच नहीं की जा सकी।
+      next_step: अपना अनुबंध और वेतन पर्चियाँ रखें।
+      reviewed: false
+    recruitment_fee:
+      label: भर्ती शुल्क
+      message: आपने हमें बताया कि आपने भर्ती शुल्क चुकाया है। यह उत्तर दस्तावेज़ द्वारा सत्यापित नहीं है।
+      next_step: आप MOHRE से mohre.gov.ae पर इस बारे में बात कर सकते हैं। कोई भी रसीद या बैंक विवरण रखें।
+      reviewed: false
+    held_documents:
+      label: आधिकारिक दस्तावेज़
+      message: आपने हमें बताया कि आपका नियोक्ता आपके आधिकारिक दस्तावेज़ रखता है। यह उत्तर दस्तावेज़ द्वारा सत्यापित
+        नहीं है।
+      next_step: आप MOHRE से mohre.gov.ae पर संपर्क कर सकते हैं। अपना अनुबंध और संबंधित संदेश रखें।
+      reviewed: false
+    languages:
+      label: अनुबंध की भाषाएँ
+      message: अनुबंध की भाषाओं की समीक्षा की आवश्यकता है या जाँच नहीं की जा सकी।
+      next_step: अपना अनुबंध और संबंधित संदेश रखें।
+      reviewed: false
+    contract_copy:
+      label: अनुबंध की प्रतिलिपि
+      message: दस्तावेज़ या आपका उत्तर संकेत देता है कि आपको अनुबंध की प्रतिलिपि नहीं मिली हो सकती है।
+      next_step: आप MOHRE से mohre.gov.ae पर संपर्क कर सकते हैं। अनुबंध की प्रतिलिपि के बारे में कोई भी संदेश रखें।
+      reviewed: false
+    waiver_clause:
+      label: वैवाहिक शर्त (Waiver clause)
+      message: एक शर्त कर्मचारी के अधिकार को छोड़ सकती है, या शर्त की जाँच नहीं की जा सकी।
+      next_step: आप MOHRE से mohre.gov.ae पर संपर्क कर सकते हैं। अपना अनुबंध रखें।
+      reviewed: false
+    deduction_caps:
+      label: वेतन कटौती
+      message: राशियाँ गायब हैं, अस्पष्ट हैं, या निर्धारित सीमा से अधिक हैं, इसलिए कटौती विवरणों की समीक्षा की आवश्यकता
+        है।
+      next_step: अपनी वेतन पर्चियाँ, बैंक विवरण और अनुबंध रखें।
+      reviewed: false
+    offer_contract_mismatch:
+      label: ऑफर और अनुबंध में अंतर
+      message: ऑफर और अनुबंध में अलग-अलग विवरण दिखाई दे रहे हैं। उपलब्ध स्रोत तुलना का कोई नियम निर्धारित नहीं करते
+        हैं।
+      next_step: आप MOHRE से mohre.gov.ae पर पूछ सकते हैं। दोनों दस्तावेज़ और संबंधित संदेश रखें।
+      reviewed: false
+    work_pattern:
+      label: कार्य पैटर्न
+      message: कार्य पैटर्न गायब है या यह कैलकुलेटर दिखाए गए पैटर्न को कवर नहीं करता है।
+      next_step: अपना अनुबंध और वेतन पर्चियाँ रखें। आप MOHRE से mohre.gov.ae पर संपर्क कर सकते हैं।
+      reviewed: false
+    routing:
+      label: स्कोप और अगला संपर्क
+      message: उपलब्ध स्रोत WorkRight को इस कर्मचारी श्रेणी की जाँच करने की अनुमति नहीं देते हैं।
+      next_step: आप MOHRE से mohre.gov.ae पर संपर्क कर सकते हैं। अपना अनुबंध और संबंधित दस्तावेज़ रखें।
+      reviewed: false
+    could_not_verify_details:
+      label: पुष्टि के लिए विवरण
+      message: कुछ विवरण बताए नहीं गए थे या सत्यापित नहीं किए जा सके।
+      next_step: अपना अनुबंध, वेतन पर्चियाँ और बैंक विवरण रखें।
+      reviewed: false
+  ur:
+    mandatory_fields:
+      label: لازمی معاہدہ تفصیلات
+      message: دستاویز میں کچھ ضروری تفصیلات غائب تھیں یا پڑھی نہیں جا سکیں۔
+      next_step: اپنا معاہدہ اور متعلقہ پیغامات یا تنخواہ کی رسیدیں محفوظ رکھیں۔
+      reviewed: false
+    salary_sum:
+      label: تنخواہ کی تفصیلات
+      message: تنخواہ کی رقموں کا جائزہ لینے کی ضرورت ہے کیونکہ کچھ رقمیں غائب ہیں یا آپس میں مطابقت نہیں رکھتی۔
+      next_step: اپنا معاہدہ، تنخواہ کی رسیدیں اور بینک کے بیانات محفوظ رکھیں۔
+      reviewed: false
+    basic_share:
+      label: بنیادی تنخواہ کا حصہ
+      message: بنیادی تنخواہ آپ کی کل تنخواہ کا ایک حصہ ہے اور اسے تعزیتی رقم کی حساب کتاب کے لیے استعمال کیا جاتا
+        ہے۔
+      next_step: اپنا معاہدہ اور تنخواہ کی رسیدیں محفوظ رکھیں۔
+      reviewed: false
+    probation:
+      label: معاہدے کی مدت
+      message: دستاویز میں دی گئی معاہدے کی مدت مقررہ حد سے باہر ہے۔
+      next_step: اپنا معاہدہ اور تنخواہ کی رسیدیں محفوظ رکھیں۔
+      reviewed: false
+    notice_period:
+      label: اطلاع کی مدت
+      message: دستاویز میں دی گئی اطلاع کی مدت مقررہ حد سے باہر ہے یا اس کا جائزہ لینے کی ضرورت ہے۔
+      next_step: اپنا معاہدہ اور اطلاع کے بارے میں کوئی بھی پیغام محفوظ رکھیں۔
+      reviewed: false
+    notice_period_max:
+      label: اطلاع کی زیادہ سے زیادہ مدت
+      message: موجودہ تصدیق شدہ اصول کے مطابق اطلاع کی زیادہ سے زیادہ مدت کا جائزہ نہیں لیا جا سکا۔
+      next_step: اپنا معاہدہ اور اطلاع کے بارے میں کوئی بھی پیغام محفوظ رکھیں۔
+      reviewed: false
+    notice_balance:
+      label: اطلاع کی مدت کی انصافیت
+      message: اطلاع کی مدتوں کا جائزہ لینے کی ضرورت ہے کیونکہ کام کرنے والے کی مدت طویل ہے یا ایک طرف کی معلومات
+        غائب ہیں۔
+      next_step: اپنا معاہدہ اور اطلاع کے بارے میں کوئی بھی پیغام محفوظ رکھیں۔
+      reviewed: false
+    working_hours:
+      label: کام کی گھنٹے
+      message: کام کی گھنٹوں کا جائزہ لینے کی ضرورت ہے کیونکہ وہ غائب ہیں یا معیاری حد سے زیادہ ہیں۔
+      next_step: اپنا معاہدہ اور اپنی کام کی شیڈول دکھانے والے پیغامات محفوظ رکھیں۔
+      reviewed: false
+    weekly_rest:
+      label: ہفتہ وار آرام
+      message: دیا گیا ہفتہ وار آرام مقررہ کم از کم حد سے کم ہے یا اس کا جائزہ نہیں لیا جا سکا۔
+      next_step: اپنا معاہدہ اور اپنی کام کی شیڈول دکھانے والے پیغامات محفوظ رکھیں۔
+      reviewed: false
+    annual_leave:
+      label: سالانہ چھٹی
+      message: دی گئی سالانہ چھٹی پورے سال کی کم از کم حد سے کم ہے یا اس کا جائزہ نہیں لیا جا سکا۔
+      next_step: اپنا معاہدہ اور تنخواہ کی رسیدیں محفوظ رکھیں۔
+      reviewed: false
+    recruitment_fee:
+      label: بھرتی کی فیس
+      message: آپ نے ہمیں بتایا کہ آپ نے بھرتی کی فیس ادا کی ہے۔ یہ جواب دستاویز سے تصدیق شدہ نہیں ہے۔
+      next_step: آپ MOHRE سے mohre.gov.ae پر رابطہ کر سکتے ہیں۔ کوئی بھی رسید یا بینک کے بیانات محفوظ رکھیں۔
+      reviewed: false
+    held_documents:
+      label: سرکاری دستاویزات
+      message: آپ نے ہمیں بتایا کہ آپ کے کاروبار کے مالک آپ کی سرکاری دستاویزات رکھ رہے ہیں۔ یہ جواب دستاویز سے
+        تصدیق شدہ نہیں ہے۔
+      next_step: آپ MOHRE سے mohre.gov.ae پر رابطہ کر سکتے ہیں۔ اپنا معاہدہ اور متعلقہ پیغامات محفوظ رکھیں۔
+      reviewed: false
+    languages:
+      label: معاہدے کی زبانیں
+      message: معاہدے کی زبانوں کا جائزہ لینے کی ضرورت ہے یا ان کا جائزہ نہیں لیا جا سکا۔
+      next_step: اپنا معاہدہ اور متعلقہ پیغامات محفوظ رکھیں۔
+      reviewed: false
+    contract_copy:
+      label: معاہدے کی نقل
+      message: دستاویز یا آپ کا جواب اس بات کی نشاندہی کرتا ہے کہ شاید آپ کو معاہدے کی نقل نہیں ملی ہے۔
+      next_step: آپ MOHRE سے mohre.gov.ae پر رابطہ کر سکتے ہیں۔ معاہدے کی نقل کے بارے میں کوئی بھی پیغام محفوظ رکھیں۔
+      reviewed: false
+    waiver_clause:
+      label: حق سے دستبردار ہونے کی شرط
+      message: ایک شرط کام کرنے والے کے حق کو ختم کر سکتی ہے، یا اس شرط کا جائزہ نہیں لیا جا سکا۔
+      next_step: آپ MOHRE سے mohre.gov.ae پر رابطہ کر سکتے ہیں۔ اپنا معاہدہ محفوظ رکھیں۔
+      reviewed: false
+    deduction_caps:
+      label: تنخواہ کی کٹوتیاں
+      message: کٹوتی کی تفصیلات کا جائزہ لینے کی ضرورت ہے کیونکہ رقمیں غائب ہیں، واضح نہیں ہیں، یا مقررہ حد سے زیادہ
+        ہیں۔
+      next_step: اپنی تنخواہ کی رسیدیں، بینک کے بیانات اور معاہدہ محفوظ رکھیں۔
+      reviewed: false
+    offer_contract_mismatch:
+      label: آفر اور معاہدے میں فرق
+      message: آفر اور معاہدے میں مختلف تفصیلات ظاہر ہو رہی ہیں۔ موجودہ ذرائع موازنے کا کوئی اصول مقرر نہیں کرتے۔
+      next_step: آپ MOHRE سے mohre.gov.ae پر پوچھ سکتے ہیں۔ دونوں دستاویزات اور متعلقہ پیغامات محفوظ رکھیں۔
+      reviewed: false
+    work_pattern:
+      label: کام کا انداز
+      message: کام کا انداز غائب ہے یا یہ کیلکولیٹر دیے گئے انداز کو شامل نہیں کرتا۔
+      next_step: اپنا معاہدہ اور تنخواہ کی رسیدیں محفوظ رکھیں۔ آپ MOHRE سے mohre.gov.ae پر رابطہ کر سکتے ہیں۔
+      reviewed: false
+    routing:
+      label: محدودیت اور اگلا رابطہ
+      message: موجودہ ذرائع WorkRight کو اس کام کرنے والے کی قسم کا جائزہ لینے کی اجازت نہیں دیتے۔
+      next_step: آپ MOHRE سے mohre.gov.ae پر رابطہ کر سکتے ہیں۔ اپنا معاہدہ اور متعلقہ دستاویزات محفوظ رکھیں۔
+      reviewed: false
+    could_not_verify_details:
+      label: تصدیق کے لیے تفصیلات
+      message: کچھ تفصیلات بیان نہیں کی گئیں یا ان کی تصدیق نہیں کی جا سکی۔
+      next_step: اپنا معاہدہ، تنخواہ کی رسیدیں اور بینک کے بیانات محفوظ رکھیں۔
+      reviewed: false

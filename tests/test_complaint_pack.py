@@ -57,6 +57,33 @@ def test_pack_omits_unknown_worker_answers_and_uses_bundled_font(monkeypatch):
     assert "None" not in text
 
 
+def test_urdu_pack_contains_distinct_rtl_text_and_translation_status():
+    data = pack.build_pack({
+        "lang": "ur",
+        "findings": [{"id": "salary_sum", "label": "تنخواہ کی تفصیلات", "severity": "warning",
+                      "worker_message": "تنخواہ کی رقموں کا جائزہ لیں۔", "next_step": "اپنا معاہدہ محفوظ رکھیں۔",
+                      "citation": "labour-law-33-2021.pdf, Article 10(1)"}],
+    })
+    english = _pdf_text(pack.build_pack({"findings": [{"id": "salary_sum", "label": "Wage details", "severity": "warning", "worker_message": "Review wage amounts."}]}))
+    text = _pdf_text(data)
+    assert text.strip()
+    assert text != english
+    assert any("\u0600" <= char <= "\u06ff" or "\ufb50" <= char <= "\ufeff" for char in text)
+    assert "Machine-translated, not yet reviewed by a native speaker" in text
+    assert "Article 10(1)" in text
+
+
+def test_hindi_pack_uses_bundled_devanagari_font_and_extracts_hindi():
+    assert pack.DEVANAGARI_FONT_PATH.is_file()
+    text = _pdf_text(pack.build_pack({
+        "lang": "hi",
+        "findings": [{"id": "salary_sum", "label": "वेतन विवरण", "severity": "warning",
+                      "worker_message": "वेतन की रकमों की जाँच करें।", "next_step": "अपना अनुबंध रखें।"}],
+    }))
+    assert "वेतन" in text
+    assert "Machine-translated, not yet reviewed by a native speaker" in text
+
+
 def test_complaint_pack_endpoint_streams_identity_only_in_pdf_and_supports_optional_calculations(caplog):
     app = main.create_app()
     app.state.sessions["safe-session"] = main.SessionRecord(
@@ -106,4 +133,12 @@ def test_complaint_pack_requires_confirmed_session_and_safe_validation():
         assert invalid.status_code == 422
         assert all(set(item) == {"field", "problem"} for item in invalid.json())
         assert "PRIVATE" not in invalid.text
+        bad_lang = client.post("/api/complaint-pack", json={"lang": "fr"})
+        assert bad_lang.status_code == 422
+        assert all(set(item) == {"field", "problem"} for item in bad_lang.json())
+        assert bad_lang.json()[0]["field"] == "lang"
+        assert "fr" not in bad_lang.text
+        bad_confirm_lang = client.post("/api/confirm", json={"session_id": "x", "values": {}, "answers": {}, "lang": "fr"})
+        assert bad_confirm_lang.status_code == 422
+        assert all(set(item) == {"field", "problem"} for item in bad_confirm_lang.json())
 

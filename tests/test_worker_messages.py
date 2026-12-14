@@ -1,4 +1,5 @@
 import ast
+import re
 from pathlib import Path
 
 from app.worker_messages import attach_worker_message, load_worker_messages
@@ -46,3 +47,22 @@ def test_answer_messages_use_worker_attribution_and_never_accuse():
         message = load_worker_messages()[check_id]["message"]
         assert message.startswith("You told us")
         assert "not verified" in message
+
+
+def test_every_message_has_hindi_urdu_drafts_with_numbers_and_articles_preserved():
+    english = load_worker_messages("en")
+    number_pattern = re.compile(r"\b(?:Article\s+)?\d+(?:\.\d+)?(?:\(\d+\))*|\b\d+\b", re.I)
+    assert number_pattern.findall("Article 6(4) applies for 14 days") == ["Article 6(4)", "14"]
+    assert number_pattern.findall("Article 6(4) लागू, 14 दिन") == ["Article 6(4)", "14"]
+    for lang in ("hi", "ur"):
+        translated = load_worker_messages(lang)
+        assert translated.keys() == english.keys()
+        for key, source in english.items():
+            draft = translated[key]
+            assert draft["reviewed"] is False
+            for field in ("label", "message", "next_step"):
+                assert draft[field].strip()
+                assert number_pattern.findall(draft[field]) == number_pattern.findall(source[field])
+                for token in ("MOHRE", "UAE"):
+                    if token in source[field]:
+                        assert token in draft[field]

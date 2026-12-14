@@ -14,7 +14,7 @@ ANSWER_FIELD_NAMES = frozenset({
     "paid_recruitment_fee", "employer_holds_documents", "received_copy",
 })
 ALLOWED_CONFIRMATION_FIELDS = NUMERIC_CONFIRMATION_FIELDS | {
-    TRANSPORT_FIELD, *ANSWER_FIELD_NAMES, "session_id", "values", "answers",
+    TRANSPORT_FIELD, *ANSWER_FIELD_NAMES, "session_id", "values", "answers", "lang",
 }
 
 

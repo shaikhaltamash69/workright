@@ -200,6 +200,13 @@ def test_node_built_browser_payload_confirms_sample_and_returns_expected_finding
         assert "Article 6(4)" in findings["recruitment_fee"]["citation"]
         assert findings["salary_sum"]["severity"] == "warning"
         assert findings["could_not_verify_details"]["severity"] == "info"
+        hindi = client.post("/api/confirm", json={**payload, "lang": "hi"})
+        assert hindi.status_code == 200
+        hindi_findings = {item["id"]: item for item in hindi.json()["findings"]}
+        assert hindi_findings["recruitment_fee"]["label"] == "भर्ती शुल्क"
+        assert hindi_findings["recruitment_fee"]["translation_reviewed"] is False
+        assert hindi.json()["translation_reviewed"] is False
+        assert "Article 6(4)" in hindi_findings["recruitment_fee"]["citation"]
 
 
 def test_node_confirmation_builder_drops_unknown_fields():

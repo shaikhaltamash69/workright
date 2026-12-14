@@ -19,7 +19,9 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
 
 FONT_PATH = Path(__file__).resolve().parents[2] / "assets" / "fonts" / "NotoSansArabic.ttf"
+DEVANAGARI_FONT_PATH = Path(__file__).resolve().parents[2] / "assets" / "fonts" / "NotoSansDevanagari.ttf"
 _FONT_NAME = "WorkRightNotoSansArabic"
+_DEVANAGARI_FONT_NAME = "WorkRightNotoSansDevanagari"
 
 
 def _font() -> str:
@@ -27,6 +29,12 @@ def _font() -> str:
         raise RuntimeError("The bundled WorkRight PDF font is missing")
     if _FONT_NAME not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(_FONT_NAME, str(FONT_PATH)))
+        pdfmetrics.registerFontFamily(_FONT_NAME, normal=_FONT_NAME, bold=_FONT_NAME, italic=_FONT_NAME, boldItalic=_FONT_NAME)
+    if not DEVANAGARI_FONT_PATH.is_file():
+        raise RuntimeError("The bundled WorkRight Devanagari font is missing")
+    if _DEVANAGARI_FONT_NAME not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(_DEVANAGARI_FONT_NAME, str(DEVANAGARI_FONT_PATH)))
+        pdfmetrics.registerFontFamily(_DEVANAGARI_FONT_NAME, normal=_DEVANAGARI_FONT_NAME, bold=_DEVANAGARI_FONT_NAME, italic=_DEVANAGARI_FONT_NAME, boldItalic=_DEVANAGARI_FONT_NAME)
     return _FONT_NAME
 
 
@@ -47,6 +55,8 @@ def _paragraph(value: Any, style: ParagraphStyle | None = None, *, safe_markup: 
     if any("\u0600" <= char <= "\u06ff" for char in raw):
         chunks = re.split(r"(<[^>]+>)", escaped)
         escaped = "".join(chunk if chunk.startswith("<") and chunk.endswith(">") else get_display(arabic_reshaper.reshape(chunk)) for chunk in chunks)
+    if style is not None and any("\u0900" <= char <= "\u097f" for char in raw):
+        style = style.clone(f"{style.name}Devanagari", fontName=_DEVANAGARI_FONT_NAME)
     return Paragraph(escaped or " ", style)
 
 
@@ -72,33 +82,39 @@ def _line(story, label: str, value: Any, style: ParagraphStyle) -> None:
 
 def build_pack(inputs: dict[str, Any]) -> bytes:
     """Build an information-only PDF from already confirmed or worker-entered data."""
+    lang = inputs.get("lang", "en")
+    labels = {
+        "en": {"title": "WorkRight Information Pack", "summary": "Summary of facts", "documents": "What the documents show", "worker": "What you told us", "calculations": "Calculations", "evidence": "Evidence checklist", "where": "Where to file", "deadlines": "Deadlines", "disclaimer": "Disclaimer", "next": "What you can do", "unreviewed": "Machine-translated, not yet reviewed by a native speaker", "disclaimer_text": "This pack is information, not legal advice. WorkRight does not file a complaint or decide a claim.", "employment_start": "Employment start date", "last_day": "Last working day", "total_wage": "Total monthly wage (AED)", "basic_wage": "Basic wage (AED)", "housing": "Housing allowance (AED)", "transport": "Transport allowance", "other": "Other allowances (AED)", "gratuity": "Estimated gratuity (AED)", "source": "Source", "due_date": "Wage due date", "days_late": "Days late", "triggered": "Triggered step", "wage_source": "Wage delay source"},
+        "hi": {"title": "WorkRight जानकारी पैक", "summary": "तथ्यों का सार", "documents": "दस्तावेज़ क्या दिखाते हैं", "worker": "आपने हमें क्या बताया", "calculations": "गणनाएँ", "evidence": "सबूतों की सूची", "where": "कहाँ संपर्क करें", "deadlines": "समय-सीमाएँ", "disclaimer": "अस्वीकरण", "next": "आप क्या कर सकते हैं", "unreviewed": "Machine-translated, not yet reviewed by a native speaker", "disclaimer_text": "यह पैक जानकारी के लिए है, कानूनी सलाह नहीं। WorkRight शिकायत दर्ज नहीं करता और दावे का फैसला नहीं करता।", "employment_start": "काम शुरू होने की तारीख", "last_day": "आख़िरी काम का दिन", "total_wage": "कुल मासिक वेतन (AED)", "basic_wage": "मूल वेतन (AED)", "housing": "आवास भत्ता (AED)", "transport": "यातायात भत्ता", "other": "अन्य भत्ते (AED)", "gratuity": "अनुमानित ग्रेच्युटी (AED)", "source": "स्रोत", "due_date": "वेतन देय तारीख", "days_late": "देरी के दिन", "triggered": "लागू कदम", "wage_source": "वेतन देरी का स्रोत"},
+        "ur": {"title": "WorkRight معلوماتی پیک", "summary": "حقائق کا خلاصہ", "documents": "دستاویزات کیا دکھاتی ہیں", "worker": "آپ نے ہمیں کیا بتایا", "calculations": "حساب", "evidence": "ثبوت کی فہرست", "where": "کہاں رابطہ کریں", "deadlines": "مدتیں", "disclaimer": "دستبرداری", "next": "آپ کیا کر سکتے ہیں", "unreviewed": "Machine-translated, not yet reviewed by a native speaker", "disclaimer_text": "یہ پیک معلومات کے لیے ہے، قانونی مشورہ نہیں۔ WorkRight شکایت درج نہیں کرتا اور دعوے کا فیصلہ نہیں کرتا۔", "employment_start": "ملازمت شروع ہونے کی تاریخ", "last_day": "آخری کام کا دن", "total_wage": "کل ماہانہ تنخواہ (AED)", "basic_wage": "بنیادی تنخواہ (AED)", "housing": "رہائش کا الاؤنس (AED)", "transport": "آمدورفت کا الاؤنس", "other": "دیگر الاؤنس (AED)", "gratuity": "تخمینی گریجویٹی (AED)", "source": "ماخذ", "due_date": "تنخواہ کی واجب الادا تاریخ", "days_late": "تاخیر کے دن", "triggered": "عملی قدم", "wage_source": "تنخواہ میں تاخیر کا ماخذ"},
+    }[lang]
     font_name = _font()
     styles = getSampleStyleSheet()
     title = ParagraphStyle("WRTitle", parent=styles["Title"], fontName=font_name, fontSize=20, leading=25, textColor=colors.HexColor("#17313b"), spaceAfter=14)
     heading = ParagraphStyle("WRHeading", parent=styles["Heading2"], fontName=font_name, fontSize=13, leading=17, textColor=colors.HexColor("#086b65"), spaceBefore=10, spaceAfter=6, keepWithNext=True)
-    body = ParagraphStyle("WRBody", parent=styles["BodyText"], fontName=font_name, fontSize=9.5, leading=14, spaceAfter=3, wordWrap="CJK")
+    body = ParagraphStyle("WRBody", parent=styles["BodyText"], fontName=font_name, fontSize=9.5, leading=14, spaceAfter=3, wordWrap="CJK", alignment=TA_RIGHT if lang == "ur" else 0)
     arabic = ParagraphStyle("WRArabic", parent=body, alignment=TA_RIGHT)
-    story: list[Any] = [_paragraph("WorkRight Information Pack", title)]
+    story: list[Any] = [_paragraph(labels["title"], title)]
     identity = inputs.get("identity") or {}
     identity_labels = (("name", "Worker name"), ("labour_card_number", "Labour card number"), ("establishment_name", "Establishment name"))
     for key, label in identity_labels:
         _line(story, label, identity.get(key), arabic if any("\u0600" <= ch <= "\u06ff" for ch in _text(identity.get(key))) else body)
 
-    story.append(_paragraph("Summary of facts", heading))
+    story.append(_paragraph(labels["summary"], heading))
     contract = inputs.get("contract_fields") or {}
     facts = (
-        ("Employment start date", contract.get("start_date")),
-        ("Last working day", identity.get("last_working_day") or contract.get("end_date")),
-        ("Total monthly wage (AED)", contract.get("total_monthly_wage")),
-        ("Basic wage (AED)", contract.get("basic_wage")),
-        ("Housing allowance (AED)", contract.get("housing_allowance")),
-        ("Transport allowance", contract.get("transport_allowance")),
-        ("Other allowances (AED)", contract.get("other_allowances")),
+        (labels["employment_start"], contract.get("start_date")),
+        (labels["last_day"], identity.get("last_working_day") or contract.get("end_date")),
+        (labels["total_wage"], contract.get("total_monthly_wage")),
+        (labels["basic_wage"], contract.get("basic_wage")),
+        (labels["housing"], contract.get("housing_allowance")),
+        (labels["transport"], contract.get("transport_allowance")),
+        (labels["other"], contract.get("other_allowances")),
     )
     for label, value in facts:
         _line(story, label, value, body)
 
-    story.append(_paragraph("What the documents show", heading))
+    story.append(_paragraph(labels["documents"], heading))
     findings = inputs.get("findings") or []
     if findings:
         for finding in findings:
@@ -107,70 +123,98 @@ def build_pack(inputs: dict[str, Any]) -> bytes:
             severity = _text(finding.get("severity"))
             citation = _text(finding.get("citation"))
             story.append(_paragraph(f"<b>{escape(label)} ({escape(severity)}):</b> {escape(message)}", body, safe_markup=True))
+            next_step = _text(finding.get("next_step"))
+            if next_step:
+                story.append(_paragraph(f"<b>{escape(labels['next'])}:</b> {escape(next_step)}", body, safe_markup=True))
             if citation:
                 story.append(_paragraph(f"<font size='8' color='#587078'>{escape(citation)}</font>", body, safe_markup=True))
             story.append(Spacer(1, 4))
     else:
         story.append(_paragraph("No contract findings were provided.", body))
 
-    story.append(_paragraph("What you told us", heading))
+    story.append(_paragraph(labels["worker"], heading))
     statements = inputs.get("worker_statements") or {}
     question_text = {
-        "paid_recruitment_fee": {"yes": "You told us you paid a recruitment fee.", "no": "You told us you did not pay a recruitment fee."},
-        "employer_holds_documents": {"yes": "You told us your employer keeps your official documents.", "no": "You told us your employer does not keep your official documents."},
-        "received_copy": {"yes": "You told us you received a copy of your contract.", "no": "You told us you did not receive a copy of your contract."},
+        "en": {
+            "paid_recruitment_fee": {"yes": "You told us you paid a recruitment fee.", "no": "You told us you did not pay a recruitment fee."},
+            "employer_holds_documents": {"yes": "You told us your employer keeps your official documents.", "no": "You told us your employer does not keep your official documents."},
+            "received_copy": {"yes": "You told us you received a copy of your contract.", "no": "You told us you did not receive a copy of your contract."},
+        },
+        "hi": {
+            "paid_recruitment_fee": {"yes": "आपने हमें बताया कि आपने भर्ती शुल्क दिया।", "no": "आपने हमें बताया कि आपने भर्ती शुल्क नहीं दिया।"},
+            "employer_holds_documents": {"yes": "आपने हमें बताया कि आपका नियोक्ता आपके आधिकारिक दस्तावेज़ रखता है।", "no": "आपने हमें बताया कि आपका नियोक्ता आपके आधिकारिक दस्तावेज़ नहीं रखता।"},
+            "received_copy": {"yes": "आपने हमें बताया कि आपको अपने अनुबंध की एक प्रति मिली।", "no": "आपने हमें बताया कि आपको अपने अनुबंध की प्रति नहीं मिली।"},
+        },
+        "ur": {
+            "paid_recruitment_fee": {"yes": "آپ نے ہمیں بتایا کہ آپ نے بھرتی کی فیس ادا کی۔", "no": "آپ نے ہمیں بتایا کہ آپ نے بھرتی کی فیس ادا نہیں کی۔"},
+            "employer_holds_documents": {"yes": "آپ نے ہمیں بتایا کہ آپ کا آجر آپ کے سرکاری دستاویزات رکھتا ہے۔", "no": "آپ نے ہمیں بتایا کہ آپ کا آجر آپ کے سرکاری دستاویزات نہیں رکھتا۔"},
+            "received_copy": {"yes": "آپ نے ہمیں بتایا کہ آپ کو معاہدے کی ایک نقل ملی۔", "no": "آپ نے ہمیں بتایا کہ آپ کو معاہدے کی نقل نہیں ملی۔"},
+        },
     }
     for key, answer in statements.items():
         normalized = _text(answer).lower()
         if not normalized or normalized == "unknown" or normalized == "none":
             continue
-        statement = question_text.get(key, {}).get(normalized, f"You told us: {_text(key)}.")
-        story.append(_paragraph(f"{escape(statement)} <i>(stated by you, not verified)</i>", body, safe_markup=True))
+        statement = question_text[lang].get(key, {}).get(normalized, f"You told us: {_text(key)}.")
+        verification = {"en": "(stated by you, not verified)", "hi": "(आपने बताया, सत्यापित नहीं)", "ur": "(آپ کا بیان، تصدیق نہیں ہوئی)"}[lang]
+        story.append(_paragraph(f"{escape(statement)} <i>{escape(verification)}</i>", body, safe_markup=True))
 
-    story.append(_paragraph("Calculations", heading))
+    story.append(_paragraph(labels["calculations"], heading))
     gratuity = inputs.get("gratuity") or {}
     if gratuity:
-        _line(story, "Estimated gratuity (AED)", gratuity.get("amount"), body)
-        _line(story, "Source", gratuity.get("citation"), body)
+        _line(story, labels["gratuity"], gratuity.get("amount"), body)
+        _line(story, labels["source"], gratuity.get("citation"), body)
         if gratuity.get("breakdown"):
             story.append(_paragraph(escape(_text(gratuity["breakdown"])).replace("\n", "<br/>"), body, safe_markup=True))
     wage = inputs.get("wage_delay") or {}
     if wage:
-        _line(story, "Wage due date", _date_text(wage.get("due_date")), body)
-        _line(story, "Days late", wage.get("days_since_due"), body)
+        _line(story, labels["due_date"], _date_text(wage.get("due_date")), body)
+        _line(story, labels["days_late"], wage.get("days_since_due"), body)
         for action in wage.get("actions_triggered") or []:
             action_text = _text(action.get("action"))
             citation = _text(action.get("citation"))
             if action_text:
-                story.append(_paragraph(f"Triggered step: {escape(action_text)}" + (f" ({escape(citation)})" if citation else ""), body, safe_markup=True))
+                story.append(_paragraph(f"{escape(labels['triggered'])}: {escape(action_text)}" + (f" ({escape(citation)})" if citation else ""), body, safe_markup=True))
         for citation in wage.get("citations") or []:
             if _text(citation):
-                story.append(_paragraph(f"Wage delay source: {escape(_text(citation))}", body, safe_markup=True))
+                story.append(_paragraph(f"{escape(labels['wage_source'])}: {escape(_text(citation))}", body, safe_markup=True))
 
-    story.append(_paragraph("Evidence checklist", heading))
-    for item in ("Employment contract or offer", "Payslips", "Bank statements", "Messages with the employer", "Receipts", "Months affected"):
+    story.append(_paragraph(labels["evidence"], heading))
+    evidence_items = {
+        "en": ("Employment contract or offer", "Payslips", "Bank statements", "Messages with the employer", "Receipts", "Months affected"),
+        "hi": ("रोज़गार अनुबंध या ऑफ़र", "वेतन पर्चियाँ", "बैंक विवरण", "नियोक्ता के साथ संदेश", "रसीदें", "प्रभावित महीने"),
+        "ur": ("ملازمت کا معاہدہ یا آفر", "تنخواہ کی رسیدیں", "بینک کے بیانات", "آجر کے ساتھ پیغامات", "رسیدیں", "متاثرہ مہینے"),
+    }
+    for item in evidence_items[lang]:
         story.append(_paragraph(f"[ ] {item}", body))
 
-    story.append(_paragraph("Where to file", heading))
+    story.append(_paragraph(labels["where"], heading))
     import yaml
     rules_path = Path(__file__).resolve().parents[2] / "knowledge" / "rules.yaml"
     rules = yaml.safe_load(rules_path.read_text(encoding="utf-8"))
     jurisdiction = rules["disputes"]["mohre_jurisdiction"]
     contact = rules.get("wages", {}).get("contact", {})
     phone = contact.get("call_center") if contact.get("source_file") else None
-    where_text = "MOHRE decides certain claims under Article 54."
+    where_text = {"en": "MOHRE decides certain claims under Article 54.", "hi": "MOHRE कुछ दावों पर Article 54 के तहत निर्णय लेता है।", "ur": "MOHRE بعض دعوؤں کا فیصلہ Article 54 کے تحت کرتا ہے۔"}[lang]
     if phone:
-        where_text += f" Contact information listed in {contact.get('source', 'the sourced Resolution 340 text')}: call centre {phone}."
-    where_text += " WorkRight files nothing."
+        where_text += {"en": f" Contact information listed in {contact.get('source', 'the sourced Resolution 340 text')}: call centre {phone}.", "hi": f" संपर्क जानकारी {contact.get('source', 'स्रोतित Resolution 340 पाठ')} में दी है: कॉल सेंटर {phone}।", "ur": f" رابطے کی معلومات {contact.get('source', 'ماخذ شدہ Resolution 340 متن')} میں درج ہے: کال سینٹر {phone}۔"}[lang]
+    where_text += {"en": " WorkRight files nothing.", "hi": " WorkRight कोई शिकायत दर्ज नहीं करता।", "ur": " WorkRight کوئی شکایت درج نہیں کرتا۔"}[lang]
     story.append(_paragraph(where_text, body))
-    story.append(_paragraph("Deadlines", heading))
+    story.append(_paragraph(labels["deadlines"], heading))
     disputes = rules["disputes"]
     days = disputes["final_payment"]["deadline_days"]
     years = disputes["statute_of_limitations"]["duration_years"]
     maximum = jurisdiction["max_claim_amount"]
-    story.append(_paragraph(f"Article 53: payment is due within {days} days of the end of employment. Article 54(9): a claim must be made within {years} years from the end of the work relationship. Article 54 gives MOHRE authority for claims up to AED {maximum:,}.", body))
-    story.append(_paragraph("Disclaimer", heading))
-    story.append(_paragraph("This pack is information, not legal advice. WorkRight does not file a complaint or decide a claim.", body))
+    deadlines = {
+        "en": f"Article 53: payment is due within {days} days of the end of employment. Article 54(9): a claim must be made within {years} years from the end of the work relationship. Article 54 gives MOHRE authority for claims up to AED {maximum:,}.",
+        "hi": f"Article 53: रोज़गार समाप्त होने के {days} दिनों के भीतर भुगतान देय है। Article 54(9): काम का संबंध समाप्त होने के {years} वर्षों के भीतर दावा करना होगा। Article 54 के तहत MOHRE को AED {maximum:,} तक के दावों का अधिकार है।",
+        "ur": f"Article 53: ملازمت ختم ہونے کے {days} دن کے اندر ادائیگی واجب ہے۔ Article 54(9): کام کا تعلق ختم ہونے کے {years} سال کے اندر دعویٰ کرنا ضروری ہے۔ Article 54 کے تحت MOHRE کو AED {maximum:,} تک کے دعوؤں کا اختیار ہے۔",
+    }[lang]
+    story.append(_paragraph(deadlines, body))
+    story.append(_paragraph(labels["disclaimer"], heading))
+    if lang != "en":
+        story.append(_paragraph(labels["unreviewed"], body))
+    story.append(_paragraph(labels["disclaimer_text"], body))
 
     from io import BytesIO
     stream = BytesIO()

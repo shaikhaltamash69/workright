@@ -13,6 +13,8 @@
 - FastAPI pipeline and browser demo: local upload/redaction, redacted-only TTL sessions, safe extraction and confirmation, deterministic contract/gratuity/wage-delay endpoints, and a synthetic sample path.
 - English worker message catalog for all contract finding and passed-check IDs, with labels and restricted next steps; findings are ordered issue, warning, then info.
 - PDF information pack endpoint and browser download flow. The PDF uses a bundled Noto Sans Arabic font with its SIL Open Font License, shapes Arabic text, prints sourced citations and deadlines, labels worker answers as unverified, and streams optional identity fields without saving them.
+- Hindi and Urdu worker-message drafts for all finding IDs, labels and next steps. Every draft is marked `reviewed: false`; the UI and translated PDF display a machine-translation notice. Citations remain English. The PDF bundles Noto Sans Arabic and Noto Sans Devanagari with their licenses.
+- Results language selection updates finding text and disclaimer. Browser speech playback selects only locally installed voices (en-IN, hi-IN, ur-PK); an unavailable-voice note is shown. Six static Hindi/Urdu demo MP3s are available for the synthetic sample, generated only by the explicit build-time gTTS script.
 - YAML validation for duplicate keys and cited source articles.
 - Synthetic test suite covers the Node-tested browser payload builder, API confirmation with browser-style string values, content-free 422 responses, worker-message coverage, PDF sections and identity privacy, sample findings, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, and Article 4 filtering. See the latest local test run for the current count.
 
@@ -39,12 +41,14 @@
 
 - [x] Mobile-friendly browser UI for upload, redacted preview, confirmation, findings, gratuity, and wage delay.
 - [x] Camera-capable image upload input.
-- [x] English/Hindi/Urdu labels, headings, privacy text, and disclaimer switch.
+- [x] English/Hindi/Urdu results messages, labels, next steps, passed-check labels, and disclaimer switch. Hindi/Urdu worker-message translations are machine drafts and are not native-speaker reviewed.
 
 ## Phase 5: Voice Interface
 
 - [ ] Speech-to-text.
-- [ ] Text-to-speech.
+- [x] Finding text-to-speech using locally installed browser voices; static offline audio for the synthetic Hindi/Urdu sample.
+- [ ] Native-speaker review of translations and audio text.
+- [ ] Speech-to-text and full voice interaction.
 - [ ] Voice interaction flow.
 
 ## Phase 6: Evaluation and Demo
@@ -65,6 +69,7 @@
 - After splitting transport into nullable amount/provided-by-employer fields, a live Groq request returned probation 6, annual leave 30, weekly rest 2, notice 30, term 24 months, total/basic/housing 3500/1650/825, and employer-provided transport. Other allowances and working hours were null. The MOHRE Emirate-as-address flag is an interpretation for presence only; the form has no separate employer-address field.
 - The API/browser demo uses in-memory sessions; they expire after 30 minutes and are lost when the process restarts. Groq extraction requires `GROQ_API_KEY`. The camera capture and responsive layout still need testing on an actual phone.
 - Optional identity fields for the information pack are request-only and are not added to the session or sent to an AI model. The PDF text layout has automated extraction tests; review the generated PDF in a browser or reader before external use.
+- Hindi/Urdu message text is machine-generated and must be read and corrected by a native speaker before being presented as reviewed. The build-time audio generator sends only fixed synthetic sample sentences to Google's gTTS service; it is never called by a request handler.
 
 ## Sources
 

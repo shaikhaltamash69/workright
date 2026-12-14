@@ -87,6 +87,12 @@ uvicorn app.main:app --reload
 
 Set `GROQ_API_KEY` in your local environment before using contract field extraction. Do not add API keys or real contracts to Git.
 
+## Demo audio
+
+The Hindi and Urdu sample MP3 files in `web/audio/` are generated at build time with `python scripts/generate_demo_audio.py`. Running this script contacts Google's gTTS service and sends only the fixed, synthetic sample sentences in the script. It does not send worker, contract, or user supplied text. gTTS is not called while the application handles requests.
+
+Hindi and Urdu worker-message drafts are marked `reviewed: false` until a native speaker reviews them. The results screen and translated PDF display a machine-translation notice. Do not mark a translation reviewed unless a native speaker has checked it.
+
 ## Local setup: OCR on Windows
 
 PDF text and OCR image processing run locally. Install the PDF readers and NumPy from `requirements.txt`; Paddle packages are installed separately because the correct PaddlePaddle build depends on the local NVIDIA driver.
