@@ -11,8 +11,10 @@
 - Coordinate-aware MOHRE form detection, independently aligned bilingual rows, party-block masking, NFKC text normalization, and conservative LLM safety gate with synthetic tests.
 - Article 4 extraction keeps only text attached to numbered items 1-4, filters printed boilerplate, and shows an empty-state message. Vertically overlapping English lines are reconstructed separately.
 - FastAPI pipeline and browser demo: local upload/redaction, redacted-only TTL sessions, safe extraction and confirmation, deterministic contract/gratuity/wage-delay endpoints, and a synthetic sample path.
+- English worker message catalog for all contract finding and passed-check IDs, with labels and restricted next steps; findings are ordered issue, warning, then info.
+- PDF information pack endpoint and browser download flow. The PDF uses a bundled Noto Sans Arabic font with its SIL Open Font License, shapes Arabic text, prints sourced citations and deadlines, labels worker answers as unverified, and streams optional identity fields without saving them.
 - YAML validation for duplicate keys and cited source articles.
-- Synthetic test suite: 187 passed, including the Node-tested browser payload builder, API confirmation with browser-style string values, content-free 422 responses, sample findings, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, and Article 4 filtering.
+- Synthetic test suite covers the Node-tested browser payload builder, API confirmation with browser-style string values, content-free 422 responses, worker-message coverage, PDF sections and identity privacy, sample findings, cleanup, expiry, calculator wrappers, safe-intake gating, prompt-injection delimiting, and Article 4 filtering. See the latest local test run for the current count.
 
 ## Phase 2: Document Processing
 
@@ -30,7 +32,7 @@
 - [x] Pipeline orchestration and FastAPI JSON/multipart endpoints.
 - [x] In-memory redacted sessions with TTL cleanup and a bundled synthetic contract.
 - [ ] Agent loop with tool calling.
-- [ ] Complaint pack generator.
+- [x] Worker-facing finding messages and streamed complaint information pack PDF (the app does not file complaints).
 - [ ] Terminal-based flow testing.
 
 ## Phase 4: User Interface
@@ -62,6 +64,7 @@
 - The Groq client uses strict JSON Schema with the configured supported model. Unit tests use a fake client, and one live extraction of the redacted part-time specimen was completed after the transport schema fix. The browser confirmation UI now requires explicit answers, accepts blank and numeric string fields safely, and reports validation errors without echoing submitted values.
 - After splitting transport into nullable amount/provided-by-employer fields, a live Groq request returned probation 6, annual leave 30, weekly rest 2, notice 30, term 24 months, total/basic/housing 3500/1650/825, and employer-provided transport. Other allowances and working hours were null. The MOHRE Emirate-as-address flag is an interpretation for presence only; the form has no separate employer-address field.
 - The API/browser demo uses in-memory sessions; they expire after 30 minutes and are lost when the process restarts. Groq extraction requires `GROQ_API_KEY`. The camera capture and responsive layout still need testing on an actual phone.
+- Optional identity fields for the information pack are request-only and are not added to the session or sent to an AI model. The PDF text layout has automated extraction tests; review the generated PDF in a browser or reader before external use.
 
 ## Sources
 

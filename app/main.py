@@ -9,12 +9,12 @@ import time
 from typing import Any, Optional, Set
 from uuid import uuid4
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.agent.confirmation import (
     ANSWER_FIELD_NAMES,
@@ -31,6 +31,8 @@ from app.agent.extraction import (
 )
 from app.intake.uploads import IntakeResult
 from app.pipeline import confirm_and_check, extract_document_fields, intake_document
+from app.worker_messages import attach_findings, label_for
+from app.complaint.pack import build_pack
 from app.rules.exceptions import InvalidInputError, RuleNotVerifiedError
 from app.rules.gratuity import calculate_gratuity
 from app.rules.wage_delay import check_wage_delay
@@ -39,6 +41,8 @@ from app.rules.wage_delay import check_wage_delay
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_MULTIPART_OVERHEAD_BYTES = 64 * 1024
 SESSION_TTL_SECONDS = 30 * 60
+COMPLAINT_PACK_RATE_LIMIT = 5
+COMPLAINT_PACK_RATE_WINDOW_SECONDS = 60
 SAMPLE_PATH = Path(__file__).resolve().parents[1] / "eval" / "synthetic" / "sample_mohre_redacted.txt"
 WEB_PATH = Path(__file__).resolve().parents[1] / "web"
 ALLOWED_TYPES = {
@@ -56,6 +60,9 @@ class SessionRecord:
     intake: IntakeResult
     created_at: float
     preview: Optional[ContractExtractionPreview] = None
+    confirmed_document: Optional[dict[str, Any]] = None
+    findings: Optional[list[dict[str, Any]]] = None
+    worker_answers: Optional[dict[str, Any]] = None
 
 
 class ExtractRequest(BaseModel):
@@ -94,6 +101,22 @@ class WageDelayRequest(BaseModel):
     worker_status: Set[str] = Field(default_factory=set)
 
 
+class ComplaintIdentity(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: Optional[str] = Field(default=None, max_length=160)
+    labour_card_number: Optional[str] = Field(default=None, max_length=100)
+    establishment_name: Optional[str] = Field(default=None, max_length=200)
+    last_working_day: Optional[str] = Field(default=None, max_length=40)
+
+
+class ComplaintPackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: Optional[str] = None
+    gratuity: Optional[dict[str, Any]] = None
+    wage_delay: Optional[dict[str, Any]] = None
+    identity: Optional[ComplaintIdentity] = None
+
+
 def _sample_intake() -> IntakeResult:
     try:
         text = SAMPLE_PATH.read_text(encoding="utf-8")
@@ -121,11 +144,12 @@ def _purge_expired(sessions: dict[str, SessionRecord], now: Optional[float] = No
 def create_app(*, llm_client: Any = None) -> FastAPI:
     app = FastAPI(title="WorkRight", docs_url=None, redoc_url=None)
     app.state.sessions = {}
+    app.state.pack_requests = {}
     app.state.llm_client = llm_client
 
     @app.exception_handler(RequestValidationError)
     async def safe_request_validation(request, exc):
-        if request.url.path == "/api/confirm":
+        if request.url.path in {"/api/confirm", "/api/complaint-pack"}:
             return JSONResponse(status_code=422, content=safe_validation_problems(exc.errors()))
         return await request_validation_exception_handler(request, exc)
 
@@ -257,7 +281,7 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
         except ValidationError as exc:
             return JSONResponse(status_code=422, content=safe_validation_problems(exc.errors()))
         try:
-            _, result = confirm_and_check(record.preview, values.model_dump(), answers.model_dump())
+            confirmed, result = confirm_and_check(record.preview, values.model_dump(), answers.model_dump())
         except ConfirmationRequiredError:
             return JSONResponse(status_code=422, content=[{
                 "field": "confirmation", "problem": "Confirm every displayed value and answer all worker questions.",
@@ -268,13 +292,57 @@ def create_app(*, llm_client: Any = None) -> FastAPI:
             }])
         priority = {"issue": 0, "warning": 1, "info": 2}
         findings = sorted(result.findings, key=lambda item: priority.get(item.severity, 3))
-        summary = next((item.model_dump(mode="json") for item in findings if item.id == "could_not_verify_details"), None)
+        record.confirmed_document = confirmed.document.model_dump(mode="json")
+        record.findings = [item.model_dump(mode="json") for item in findings]
+        record.worker_answers = answers.model_dump(mode="json")
+        worker_findings = attach_findings(record.findings)
         return {
-            "findings": [item.model_dump(mode="json") for item in findings],
-            "passed_checks": result.passed_checks,
-            "not_verifiable_summary": summary,
+            "findings": worker_findings,
+            "passed_checks": [label_for(check_id) for check_id in result.passed_checks],
+            "not_verifiable_summary": next((item for item in worker_findings if item["id"] == "could_not_verify_details"), None),
             "disclaimer": DISCLAIMER,
         }
+
+    @app.post("/api/complaint-pack")
+    def complaint_pack(request: ComplaintPackRequest, http_request: Request):
+        now = time.monotonic()
+        client_key = http_request.client.host if http_request.client else "unknown"
+        recent = [stamp for stamp in app.state.pack_requests.get(client_key, []) if now - stamp < COMPLAINT_PACK_RATE_WINDOW_SECONDS]
+        if len(recent) >= COMPLAINT_PACK_RATE_LIMIT:
+            return JSONResponse(status_code=429, content={"detail": "Please wait before downloading another information pack."})
+        recent.append(now)
+        app.state.pack_requests[client_key] = recent
+        contract_fields: dict[str, Any] = {}
+        findings: list[dict[str, Any]] = []
+        worker_statements: dict[str, Any] = {}
+        if request.session_id:
+            record = session_for(request.session_id)
+            if record.confirmed_document is None or record.findings is None:
+                return JSONResponse(status_code=409, content={"detail": "Confirm the contract details before downloading the information pack."})
+            contract_fields = record.confirmed_document
+            findings = attach_findings(record.findings)
+            worker_statements = record.worker_answers or {}
+        identity = request.identity.model_dump(exclude_none=True) if request.identity else {}
+        # Identity goes directly to PDF construction and nowhere in session state,
+        # log output, response JSON, or model requests.
+        try:
+            pdf_bytes = build_pack({
+                "contract_fields": contract_fields,
+                "findings": findings,
+                "gratuity": request.gratuity,
+                "wage_delay": request.wage_delay,
+                "worker_statements": worker_statements,
+                "identity": identity,
+            })
+        except Exception:
+            return JSONResponse(status_code=422, content=[{
+                "field": "request", "problem": "The information pack could not be prepared. Check the supplied details and try again.",
+            }])
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": 'attachment; filename="workright-information-pack.pdf"'},
+        )
 
     @app.post("/api/gratuity")
     def gratuity(request: GratuityRequest):

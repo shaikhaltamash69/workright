@@ -252,9 +252,14 @@ def test_sample_route_and_sample_extraction_work_without_uploaded_file():
         assert checked.status_code == 200, checked.text
         findings = {item["id"]: item for item in checked.json()["findings"]}
         assert findings["recruitment_fee"]["severity"] == "issue"
+        assert findings["recruitment_fee"]["label"] == "Recruitment fees"
+        assert findings["recruitment_fee"]["worker_message"].startswith("You told us")
+        assert findings["recruitment_fee"]["next_step"]
         assert "Article 6(4)" in findings["recruitment_fee"]["citation"]
         assert findings["salary_sum"]["severity"] == "warning"
         assert findings["could_not_verify_details"]["severity"] == "info"
+        assert all(isinstance(label, str) for label in checked.json()["passed_checks"])
+        assert all(label not in findings for label in checked.json()["passed_checks"])
 
 
 def test_unsafe_generic_document_requires_preview_confirmation(tmp_path):

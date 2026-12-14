@@ -29,11 +29,15 @@ groq>=0.4.0  # Groq API for LLM and Whisper
 # Voice (Text-to-Speech)
 gTTS>=2.5.0  # Google Text-to-Speech (free, no API key)
 
+# PDF generation and Arabic shaping
+reportlab>=4.0.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.4.2
+
 # Testing
 pytest>=7.4.3
 pytest-cov>=4.1.0
 pytest-asyncio>=0.21.1
-reportlab>=4.0.0  # Synthetic positioned PDF fixtures for intake tests
 
 # Utilities
 python-dotenv>=1.0.0

@@ -1,0 +1,84 @@
+﻿# Plain English labels and worker messages for every deterministic finding/check id.
+# Citations are always supplied by the finding itself.
+messages:
+  en:
+    mandatory_fields:
+      label: Required contract details
+      message: Some required details were missing or could not be read in the document.
+      next_step: Keep your contract and any related messages or payslips.
+    salary_sum:
+      label: Wage details
+      message: The wage figures need review because some amounts are missing or do not match.
+      next_step: Keep your contract, payslips, and bank statements.
+    basic_share:
+      label: Basic wage share
+      message: The basic wage is one part of your total wage and is used for gratuity calculations.
+      next_step: Keep your contract and payslips.
+    probation:
+      label: Probation period
+      message: The probation period shown in the document is outside the sourced limit.
+      next_step: Keep your contract and payslips.
+    notice_period:
+      label: Notice period
+      message: The notice period shown in the document is outside the sourced range or needs review.
+      next_step: Keep your contract and any messages about notice.
+    notice_period_max:
+      label: Notice period maximum
+      message: The maximum notice period could not be checked from the available verified rule.
+      next_step: Keep your contract and any messages about notice.
+    notice_balance:
+      label: Notice period fairness
+      message: The notice periods need review because the worker period is longer or one side is missing.
+      next_step: Keep your contract and any messages about notice.
+    working_hours:
+      label: Working hours
+      message: The working hours need review because they are missing or exceed a standard limit.
+      next_step: Keep your contract and any messages showing your work schedule.
+    weekly_rest:
+      label: Weekly rest
+      message: The weekly rest shown is below the sourced minimum or could not be checked.
+      next_step: Keep your contract and any messages showing your work schedule.
+    annual_leave:
+      label: Annual leave
+      message: The annual leave shown is below the full-year minimum or could not be checked.
+      next_step: Keep your contract and payslips.
+    recruitment_fee:
+      label: Recruitment fees
+      message: You told us that you paid a recruitment fee. This answer is not verified by the document.
+      next_step: You can raise this with MOHRE at mohre.gov.ae. Keep any receipts or bank statements.
+    held_documents:
+      label: Official documents
+      message: You told us that your employer keeps your official documents. This answer is not verified by the document.
+      next_step: You can contact MOHRE at mohre.gov.ae. Keep your contract and any related messages.
+    languages:
+      label: Contract languages
+      message: The contract languages need review or could not be checked.
+      next_step: Keep your contract and any related messages.
+    contract_copy:
+      label: Contract copy
+      message: The document or your answer indicates that you may not have received a contract copy.
+      next_step: You can contact MOHRE at mohre.gov.ae. Keep any messages about the contract copy.
+    waiver_clause:
+      label: Waiver clause
+      message: A clause may give up a worker right, or the clause could not be checked.
+      next_step: You can contact MOHRE at mohre.gov.ae. Keep your contract.
+    deduction_caps:
+      label: Wage deductions
+      message: The deduction details need review because amounts are missing, unclear, or above a sourced cap.
+      next_step: Keep your payslips, bank statements, and contract.
+    offer_contract_mismatch:
+      label: Offer and contract differences
+      message: The offer and contract show different details. The available sources do not set a comparison rule.
+      next_step: You can ask MOHRE at mohre.gov.ae. Keep both documents and any related messages.
+    work_pattern:
+      label: Work pattern
+      message: The work pattern is missing or this calculator does not cover the pattern shown.
+      next_step: Keep your contract and payslips. You can contact MOHRE at mohre.gov.ae.
+    routing:
+      label: Scope and next contact
+      message: The available sources do not let WorkRight check this worker category.
+      next_step: You can contact MOHRE at mohre.gov.ae. Keep your contract and related documents.
+    could_not_verify_details:
+      label: Details to confirm
+      message: Some details were not stated or could not be verified.
+      next_step: Keep your contract, payslips, and bank statements.
